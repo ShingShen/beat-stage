@@ -1,5 +1,5 @@
 // 影片節奏闖關：把遊戲本體存到裝置，沒網路也能開。內容有改時 VER 會跟著變，下次連網開啟就換新版。
-const VER = 'beatstage-5b85e5ce11';
+const VER = 'beatstage-c77f29f322';
 const HOME = new URL('./', self.registration.scope).href;
 const FILES = [HOME, ...['manifest.json', 'icon-180.png', 'icon-512.png'].map(f => new URL(f, HOME).href)];
 

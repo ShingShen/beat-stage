@@ -27,7 +27,7 @@ r('影片只在你的裝置上播放，不會上傳；重新開啟頁面後要�
   '影片只存在這台裝置裡，不會上傳。按 × 可以移除。沒放影片的關卡會由場記板代打。')
 r('<div id="lib" hidden></div>',
   '<label class="ck"><input type="checkbox" id="keep">記住放過的影片，下次不用重選</label>\n<div id="lib" hidden></div>')
-r("rate:false,auto:false,log:[],", "rate:false,auto:false,keep:true,pins:[],log:[],")
+r("rate:false,auto:false,log:[],", "rate:false,auto:false,keep:true,pins:[],ppin:'',log:[],")
 r("name:f.name,url:URL.createObjectURL(f),", "name:f.name,f,url:URL.createObjectURL(f),")
 r("deal()}else drawSlots();drawLib()}\n}", "deal()}else{drawSlots();if(S.keep)put(v)}drawLib()}\n}")
 r("async function addFiles(list,slot){", '''/* ---------- 影片保存 ---------- */
@@ -41,28 +41,28 @@ const put=async v=>{
  navigator.storage?.persist?.().catch(()=>{});
 };
 const drop=id=>store('readwrite',o=>id?o.delete(id):o.clear()).catch(()=>{});
-const pins=()=>{S.pins=slots.map(s=>s.pin);save()};
+const pins=()=>{S.pins=slots.map(s=>s.pin);S.ppin=pslot.pin||'';save()};
 async function restore(){
  let a=[];try{a=await Promise.race([store('readonly',o=>o.getAll()),new Promise((_,no)=>setTimeout(no,5000))])}catch{}
  if(!S.keep||!a.length)return;a.sort((x,y)=>x.at-y.at);for(const x of a)x.f=x.f||new Blob([x.b||''],{type:x.type||'video/mp4'});
  const lost=new Set();await Promise.all(a.map(x=>x.f.slice(0,64).arrayBuffer().then(b=>{if(!b.byteLength)throw 0}).catch(()=>{lost.add(x.id);drop(x.id)})));
  a=a.filter(x=>!lost.has(x.id));if(lost.size)toast('有 '+lost.size+' 支保存的影片讀不到了，請重新選一次');
  vids=[...a.map(x=>({id:x.id,name:x.name,f:x.f,url:URL.createObjectURL(x.f),dur:x.dur,th:x.th,done:true,bad:false})),...vids];
- slots.forEach((s,i)=>{const p=S.pins[i];if(!s.pin&&vid(p))s.pin=p});deal();drawLib();
+ slots.forEach((s,i)=>{const p=S.pins[i];if(!s.pin&&vid(p))s.pin=p});if(!pslot.pin&&vid(S.ppin))pslot.pin=S.ppin;deal();drawLib();
 }
 
 async function addFiles(list,slot){''')
 r("function drawSlots(){\n", "function drawSlots(){\n if(ready)pins();\n")
-r("let vids=[],slots=[],G=null,mode='home';", "let vids=[],slots=[],G=null,mode='home',ready=false;")
+r("let vids=[],slots=[],pslot={pin:null},G=null,mode='home';", "let vids=[],slots=[],pslot={pin:null},G=null,mode='home',ready=false;")
 r("URL.revokeObjectURL(vid(id).url);", "URL.revokeObjectURL(vid(id).url);drop(id);")
-r("for(const i of['snd','rnd','rate','auto'])$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});",
-  "for(const i of['snd','rnd','rate','auto','keep'])$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});\n"
+r("for(const i of['snd','rnd','rate','auto','pun'])$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});",
+  "for(const i of['snd','rnd','rate','auto','pun','keep'])$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});\n"
   "$('keep').addEventListener('change',()=>{if(S.keep)vids.filter(v=>!v.bad).forEach(put);else{drop();toast('已清掉保存的影片，這次還能繼續玩')}});")
-r("for(const i of['snd','rnd','rate','auto'])$(i).checked=S[i];", "for(const i of['snd','rnd','rate','auto','keep'])$(i).checked=S[i];if(!Array.isArray(S.pins))S.pins=[];")
-r(" resize();drawSet();deal();\n}", " resize();slots.forEach((s,i)=>{if(S.pins[i]==='demo')s.pin='demo'});drawSet();deal();restore().finally(()=>{ready=true;pins()});\n}")
+r("for(const i of['snd','rnd','rate','auto','pun'])$(i).checked=S[i];", "for(const i of['snd','rnd','rate','auto','pun','keep'])$(i).checked=S[i];if(!Array.isArray(S.pins))S.pins=[];")
+r(" resize();drawSet();deal();\n}", " resize();slots.forEach((s,i)=>{if(S.pins[i]==='demo')s.pin='demo'});if(S.ppin==='demo')pslot.pin='demo';drawSet();deal();restore().finally(()=>{ready=true;pins()});\n}")
 # Android 返回鍵：回傳 true 表示遊戲自己處理了
 r("const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);",
-  "window.__back=()=>{if(mode==='home')return false;if(mode==='play')pause();else if(mode==='intro'||mode==='result')home();return true};\nboot();")
+  "window.__back=()=>{if(mode==='home')return false;if(mode==='play')pause();else if(mode==='intro'||mode==='pun'||mode==='result')home();return true};\nboot();")
 
 # 字型：只留遊戲用到的字
 extra = open(sys.argv[4], encoding='utf-8').read() if len(sys.argv) > 4 else ''
