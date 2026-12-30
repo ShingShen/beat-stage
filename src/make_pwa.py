@@ -1,0 +1,105 @@
+"""把離線版轉成可加到 iPhone 主畫面的網頁 App：安全區、圖示、離線快取、安裝引導。"""
+import hashlib, json, os, sys
+
+SRC, OUT = sys.argv[1:3]
+s = open(SRC, encoding='utf-8').read()
+os.makedirs(OUT, exist_ok=True)
+
+
+def r(a, b):
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:80])
+    s = s.replace(a, b)
+
+
+r('<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffc421">',
+  '''<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160c1f">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="節奏闖關"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="放進自己的影片，跟著隨機節拍闖關，最後抽獎勵或懲罰。影片只留在你的手機。">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-180.png">''')
+
+r('</style></head><body>', '''
+/* iPhone：狀態列墊深色底，內容避開瀏海和底部橫條，連點不會放大或選到字 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-y:none}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#160c1f;z-index:30}
+#home{padding-top:env(safe-area-inset-top,0px)}
+main>section:not(#hero),html #hero div,html #start{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+html #play header,html #play footer{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+html #sheet{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+html #cue{left:max(12px,env(safe-area-inset-left,0px))}
+button,.btn,.seg label,.ck,#play header,#play footer,#scr,#lane{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+</style></head><body>''')
+
+r('最後看積分是領獎還是受罰。</p></div>', '最後看積分是領獎還是受罰。</p><p id="off" role="status" hidden></p></div>')
+r('<style>\n#set{background:var(--panel)}', '''<style>
+#off{font-weight:900}
+#inst{background:#1450c4;color:#fff}
+#inst ol{list-style:none;padding:0;margin:14px auto 0;display:grid;gap:14px;counter-reset:n}
+#inst li{display:grid;grid-template-columns:36px 1fr;gap:12px;counter-increment:n}
+#inst li::before{content:counter(n);width:36px;height:36px;border-radius:50%;background:#fff;color:#1450c4;font-weight:900;display:grid;place-items:center}
+#inst li span{padding-top:5px}#inst svg{width:20px;height:24px;vertical-align:-5px;margin:0 2px}
+#inst p{margin-top:14px}
+</style>
+<section id="inst" hidden><h2>先裝到主畫面</h2>
+<p id="nosaf" hidden><b>這裡不是 Safari。</b>請複製網址，改用 Safari 打開再繼續。</p>
+<ol><li><span>按 Safari 的「分享」<svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 15V2M6 5.5 10 1.8l4 3.7M6.500 9H3v13h14V9h-3.500"/></svg>。沒看到的話，先按 <b>⋯</b> 就會出現。</span></li>
+<li><span>往下找「加入主畫面」。如果有「打開為網頁 App」，保持開啟，再按「加入」。</span></li>
+<li><span>有網路時，從主畫面的圖示打開一次。看到「可以離線玩了」就完成。</span></li></ol>
+<p>影片等裝好再放，這裡放的不會帶過去。</p></section>
+
+<style>
+#set{background:var(--panel)}''')
+s = s.replace('accept="video/mp4,video/*"', 'accept="video/*"')
+
+r('window.__back=()=>', '''/* ---------- 主畫面版：離線快取與安裝引導 ---------- */
+{
+ const ua=navigator.userAgent,sw=navigator.serviceWorker,app=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,
+  ios=/iP(hone|od|ad)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),first=app&&!sw?.controller,say=t=>{$('off').hidden=false;$('off').textContent=t};
+ $('inst').hidden=app||!ios;$('nosaf').hidden=/Safari\\//.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPT\\/|Line\\/|FBA[NV]|Instagram/.test(ua);
+ if(app)$('bfs').hidden=true;
+ if(first)say('正在存到手機，先別關網路…');
+ (sw?sw.register('sw.js').then(()=>sw.ready):Promise.reject()).then(()=>{if(first)say('已存到手機，可以離線玩了。')},()=>{if(first)say('還沒存到手機，請連上網路再打開一次。')});
+}
+window.__back=()=>''')
+
+open(OUT + '/index.html', 'w', encoding='utf-8').write(s)
+json.dump({'name': '影片節奏闖關', 'short_name': '節奏闖關', 'lang': 'zh-Hant', 'id': './', 'start_url': './', 'scope': './', 'display': 'standalone',
+           'background_color': '#ffc421', 'theme_color': '#160c1f',
+           'icons': [{'src': 'icon-180.png', 'sizes': '180x180', 'type': 'image/png'},
+                     {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+                     {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]},
+          open(OUT + '/manifest.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+ver = hashlib.sha256(s.encode()).hexdigest()[:10]
+open(OUT + '/sw.js', 'w', encoding='utf-8').write('''// 影片節奏闖關：把遊戲本體存到裝置，沒網路也能開。內容有改時 VER 會跟著變，下次連網開啟就換新版。
+const VER = 'beatstage-%s';
+const HOME = new URL('./', self.registration.scope).href;
+const FILES = [HOME, ...['manifest.json', 'icon-180.png', 'icon-512.png'].map(f => new URL(f, HOME).href)];
+
+async function grab(url) {
+  const r = await fetch(new Request(url, { cache: 'reload' }));
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  // 有些主機會轉址；轉址過的回應不能拿來開頁面，所以重新包一份
+  return r.redirected ? new Response(await r.blob(), { headers: { 'content-type': r.headers.get('content-type') || 'text/html; charset=utf-8' } }) : r;
+}
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(VER);
+  await Promise.all(FILES.map(async u => c.put(u, await grab(u))));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('beatstage-') && k !== VER) await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', e => {
+  const q = e.request;
+  if (q.method !== 'GET' || !q.url.startsWith(HOME)) return;
+  e.respondWith((async () => {
+    const hit = await (await caches.open(VER)).match(q.mode === 'navigate' ? HOME : q, { ignoreSearch: true });
+    return hit || fetch(q);
+  })());
+});
+''' % ver)
+print('ver', ver, os.listdir(OUT))
