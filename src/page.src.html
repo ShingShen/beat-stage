@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>影片節奏闖關</title>
+<meta name="claude:search" content="賽博龐克風格的影片節奏闖關遊戲：放進自己的影片和歌，自動抓影片或音樂裡的節拍，也能自己打節奏，或用四十幾種即時產生的曲風。跟著拍並回報掉拍次數，有休息點數、可選的懲罰關卡，和掉一拍就輸的突襲挑戰，最後抽獎勵或懲罰。雨夜霓虹巷弄畫面、手機優先，rhythm game, beat detection, cyberpunk.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=WDXL+Lubrifont+TC&display=swap" rel="stylesheet">
+<style>
+/* 賽博龐克：雨夜、霓虹、切角面板，只有一套深色。標題和按鈕用滑油字(WDXL Lubrifont)，內文用系統黑體 */
+:root{color-scheme:dark;--bg:#07060e;--pn:#121023;--p2:#1c1836;--ln:#3d376b;--ink:#eaf4ff;--mu:#aaa9d2;--cy:#19f0e0;--mg:#ff2e7e;--ye:#f7ef2f;--rd:#ff4a3d;--d:"WDXL Lubrifont TC","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;--claude-background:var(--bg);--claude-color:var(--ink)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--d);font-weight:400;line-height:1.1}h2{font-size:32px}h3{font-size:24px}b{font-weight:700}
+button,select,input,textarea{font:inherit;color:inherit}
+/* 切角：外層是框線色，裡面再疊一層底色 */
+button,.btn,.cut{--c:11px;--b:var(--ln);--f:var(--pn);position:relative;isolation:isolate;border:0;background:var(--b);clip-path:polygon(0 0,calc(100% - var(--c)) 0,100% var(--c),100% 100%,var(--c) 100%,0 calc(100% - var(--c)))}
+button::before,.btn::before,.cut::before{content:"";position:absolute;inset:2px;z-index:-1;background:var(--f);clip-path:polygon(0 0,calc(100% - var(--c) + 1px) 0,100% calc(var(--c) - 1px),100% 100%,calc(var(--c) - 1px) 100%,0 calc(100% - var(--c) + 1px))}
+button,.btn{--b:#159c98;--f:#0a1522;min-height:46px;padding:8px 18px;font:400 19px/1.15 var(--d);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:8px;-webkit-tap-highlight-color:transparent}
+button:active,.btn:active{--f:var(--cy);--b:var(--cy);color:#04100f}button:disabled{opacity:.4;cursor:default}
+.go{--b:var(--ye);--f:var(--ye);color:#0a0812}.go:active{--f:#fff;--b:#fff}.red{--b:var(--mg);--f:#2b0719}
+@media(hover:hover){button:hover:not(:disabled),.btn:hover{--f:#0f3338}.go:hover:not(:disabled){--f:#fffa7d;--b:#fffa7d}.red:hover{--f:#4d0c2c}}
+:focus-visible,label:has(:focus-visible){outline:2px solid var(--ye);outline-offset:-6px}.go:focus-visible{outline-color:#07060e}
+.small{font-size:14px;color:var(--mu);line-height:1.55}.num{font-variant-numeric:tabular-nums}.big{font:400 40px/1 var(--d)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip-path:inset(50%);font-size:0}
+main>section{padding:34px max(5vw,16px);position:relative}main>section>*{max-width:1040px;margin-inline:auto}
+main>section:nth-of-type(n+3){border-top:1px solid var(--ln)}
+main>section>h2{display:flex;align-items:center;gap:12px}main>section>h2::before{content:"";width:26px;height:20px;flex:none;background:linear-gradient(100deg,var(--mg) 0 34%,transparent 35% 46%,var(--cy) 47% 78%,transparent 79%)}
+.gx{position:relative;display:inline-block;text-shadow:-2px 0 #19f0e0b0,2px 0 #ff2e7eb0}
+.gx::before,.gx::after{content:attr(data-t);position:absolute;inset:0;pointer-events:none;opacity:0;text-shadow:none;animation:gx 5s steps(1) infinite}.gx::before{color:var(--cy)}.gx::after{color:var(--mg);animation-delay:.09s;animation-direction:reverse}
+@keyframes gx{0%,90%,99%,100%{opacity:0}91%{opacity:1;clip-path:inset(10% 0 72% 0);transform:translateX(-7px)}93%{opacity:1;clip-path:inset(52% 0 24% 0);transform:translateX(8px)}95%{opacity:1;clip-path:inset(78% 0 6% 0);transform:translateX(-5px)}97%{opacity:1;clip-path:inset(32% 0 54% 0);transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<claude-header></claude-header>
+<main id="home">
+
+<style>
+#hero{padding:0;overflow:hidden}#hero svg{display:block;width:100%;max-width:none;height:clamp(380px,56vw,600px);font-family:var(--d)}
+#hero>div{position:relative;margin-top:-64px;padding:46px max(5vw,16px) 6px;background:linear-gradient(transparent,var(--bg) 46px);max-width:none}#hero>div>*{max-width:1040px;margin-inline:auto}
+#hero h1{font-size:clamp(50px,14.4vw,96px);line-height:1}#hero p{max-width:36em;margin-top:12px;margin-left:0}
+@media(min-width:1072px){#hero p{margin-left:auto}#hero>div>div,#hero p{max-width:1040px}}
+@keyframes rn{to{transform:translate(-8px,50px)}}@keyframes eq{0%,100%{opacity:1}50%{opacity:.45}}@keyframes fl{0%,91%,95%,100%{opacity:1}92%,94%{opacity:.25}93%{opacity:.9}}
+#hero .rn{animation:rn .5s linear infinite}#hero .eq{animation:eq .5s infinite}#hero .sg.a{animation:fl 6s infinite}#hero .sg.c{animation:fl 4.3s 1.2s infinite}
+</style>
+<section id="hero">
+<!--HERO-->
+<div><div><h1 class="gx" data-t="影片節奏闖關">影片節奏闖關</h1></div><p>放進你的影片和歌，跟著拍子一關一關闖。掉拍自己報，最後看積分是領獎還是受罰。</p></div></section>
+<!--INST-->
+
+<style>
+.row{display:grid;gap:26px 40px;margin-top:20px!important}@media(min-width:760px){.row{grid-template-columns:1.2fr 1fr}}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;border:0;padding:0;margin:0}.seg.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+legend,.lb{padding:0;margin-bottom:10px;font:400 21px/1.2 var(--d);color:var(--cy)}
+.seg label{padding:10px 3px;text-align:center;cursor:pointer;min-height:48px;display:grid;align-content:center}.seg label:has(:checked){--b:var(--cy);--f:var(--cy);color:#04100f}
+.seg b{font:400 21px/1.15 var(--d);white-space:nowrap}.seg small{font-size:13px;color:var(--mu);line-height:1.3;margin-top:3px}.seg label:has(:checked) small{color:#04302d}.seg small:empty{display:none}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 50px minmax(74px,auto) 50px;align-items:center;gap:6px;margin-top:10px}.step>span{line-height:1.35}.step small{display:block;font-size:13px;color:var(--mu)}.step output{font:400 28px/1 var(--d);text-align:center;color:var(--ye);white-space:nowrap}.step button{padding:0;font-size:26px}.step input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:44px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:repeating-linear-gradient(90deg,var(--ln) 0 10px,transparent 10px 13px)}input[type=range]::-moz-range-track{height:8px;background:repeating-linear-gradient(90deg,var(--ln) 0 10px,transparent 10px 13px)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:32px;margin-top:-12px;background:var(--cy);clip-path:polygon(0 0,70% 0,100% 22%,100% 100%,30% 100%,0 78%)}input[type=range]::-moz-range-thumb{width:22px;height:32px;border:0;border-radius:0;background:var(--cy)}
+.ck{display:flex;gap:13px;align-items:center;min-height:48px;cursor:pointer;line-height:1.4}.ck input{-webkit-appearance:none;appearance:none;flex:none;width:28px;height:28px;margin:0;border:2px solid var(--cy);background:transparent;display:grid;place-items:center;cursor:pointer}.ck input::before{content:"";width:16px;height:16px;background:#04100f;clip-path:polygon(12% 48%,0 62%,38% 98%,100% 18%,86% 4%,37% 70%);opacity:0}.ck input:checked{background:var(--cy)}.ck input:checked::before{opacity:1}.ck:has(:focus-visible){outline-offset:0}.ck input:focus-visible{outline:0}
+</style>
+<section id="set"><h2>任務設定</h2><div class="row">
+<div><fieldset class="seg" id="diffs"><legend>難度</legend></fieldset><p class="small" id="dnote" style="margin-top:10px"></p></div>
+<div><fieldset class="seg" id="lens"><legend>每關長度</legend></fieldset>
+<div class="step" style="margin-top:18px"><span class="lb" id="nl" style="margin:0">關卡數</span><button id="nm" aria-label="少一關">−</button><output id="nn" class="num" aria-labelledby="nl">5</output><button id="np" aria-label="多一關">+</button><input type="range" id="nr" min="1" max="30" aria-labelledby="nl"></div></div>
+</div></section>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px!important}
+.lib{display:flex;gap:10px;overflow-x:auto;padding:12px 0 6px}
+.lib figure{margin:0;flex:none;width:124px;position:relative;font-size:13px}.lib figcaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.th{width:100%;aspect-ratio:16/10;background:#0d1b2b center/cover;color:var(--mu);font-size:13px;display:grid;place-items:center;text-align:center;overflow:hidden;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px))}
+.holo{background:radial-gradient(circle,#19f0e055,#0d1b2b 68%);color:#eafffd;font:400 34px/1 var(--d);text-shadow:-2px 0 var(--mg),2px 0 #2b7bff}.holo.r{background:radial-gradient(circle,#ff2e7e77,#240512 70%);text-shadow:-2px 0 var(--ye),2px 0 var(--mg)}
+.lib .x{position:absolute;right:0;top:0;width:44px;height:44px;min-height:0;padding:0;background:none;clip-path:none;font:400 24px/1 var(--d);text-shadow:0 0 4px #000,0 0 3px #000}.lib .x::before{display:none}
+.bt{width:100%;min-height:44px;margin-top:4px;padding:2px 6px;font-size:16px;--b:var(--ln);--c:8px}.bt.y{--b:var(--ye);color:var(--ye)}.bt:active{color:#04100f}
+.sls{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}@media(min-width:760px){.sls{grid-template-columns:1fr 1fr}}
+.sls li{padding:12px;display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:8px 12px;align-items:center}.sls li>b{font:400 23px/1.1 var(--d)}.sls .btn{padding:6px 14px;font-size:18px}
+.pick{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.sls .duo{grid-column:1/-1}
+select{width:100%;min-height:46px;border:1px solid var(--ln);border-radius:0;-webkit-appearance:none;appearance:none;background:var(--p2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='%2319f0e0'%3E%3Cpath d='M0 0h14L7 9z'/%3E%3C/svg%3E") no-repeat right 12px center/12px;padding:4px 32px 4px 12px;text-overflow:ellipsis}
+#more{width:100%;margin-top:10px}
+</style>
+<section id="films"><h2>影片與關卡</h2>
+<p class="small" style="margin-top:12px">影片只在你的裝置上播放，不會上傳。放進來就會自動分析裡面的音樂。沒放影片的關卡會放全息畫面。</p>
+<div class="bar"><label class="btn go">放影片，隨機分關<input class="vh" type="file" id="many" accept="video/mp4,video/*" multiple></label><button id="mix">重新洗牌</button></div>
+<label class="ck" style="margin-top:8px"><input type="checkbox" id="keep">記住放過的影片和歌，下次不用重選</label>
+<div id="lib" class="lib" hidden></div>
+<div class="sw"><ol id="slots" class="sls"></ol><button id="more" hidden></button></div></section>
+
+<style>
+#src{display:grid;gap:10px;margin-top:14px!important}@media(min-width:760px){#src{grid-template-columns:repeat(3,1fr)}}
+#src .ck{padding:12px 14px;--f:var(--pn)}#src .ck:has(:checked){--b:var(--cy)}#src b{display:block;font:400 22px/1.2 var(--d)}#src small{display:block;font-size:13px;color:var(--mu);line-height:1.4;margin-top:3px}
+.songs{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}@media(min-width:760px){.songs{grid-template-columns:1fr 1fr}}
+.songs li{padding:12px 12px 12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}.songs b{grid-area:1/1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.songs small{grid-area:2/1;font-size:13px;color:var(--mu);line-height:1.4}.songs button{grid-area:1/2/3;padding:6px 14px;font-size:18px}.songs .x{grid-column:3;padding:0;width:44px;--b:var(--ln);font-size:24px}
+.songs li.off{opacity:.55}
+summary{list-style:none;margin-top:18px;width:fit-content}summary::-webkit-details-marker{display:none}
+.gh{display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px}.gh h3 small{font:400 15px/1 var(--d);color:var(--mu);margin-left:10px}.gh button{padding:4px 14px;font-size:17px}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;margin-top:10px}
+.gl>div{display:flex;--c:9px}.gl>.on{--b:var(--cy);--f:#0a2a2e}.gl button{background:none;clip-path:none;min-height:48px}.gl button::before{display:none}
+.gl .pv{flex:none;width:46px;padding:0;color:var(--cy)}.gl .pv svg{width:16px;height:16px}.gl .tg{flex:1;justify-content:flex-start;padding:4px 10px 4px 0;font-size:18px;line-height:1.15;text-align:left;color:var(--mu)}.gl .on .tg{color:var(--ink)}.gl .live .pv{color:var(--ye)}
+</style>
+<section id="music"><h2>音樂與節奏</h2>
+<p class="small" style="margin-top:12px">每一關從打勾的來源裡抽。想指定哪關用哪首，在上面的關卡清單選。</p>
+<div id="src"><label class="ck cut"><input type="checkbox" id="sv"><span><b>影片原聲</b><small id="sv-n"></small></span></label><label class="ck cut"><input type="checkbox" id="ss"><span><b>我的歌</b><small id="ss-n"></small></span></label><label class="ck cut"><input type="checkbox" id="sg"><span><b>遊戲曲風</b><small id="gsum"></small></span></label></div>
+<div class="bar"><label class="btn go">匯入歌曲<input class="vh" type="file" id="tunes" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg" multiple></label></div>
+<p class="small" id="snote" style="margin-top:10px">mp3、m4a、wav 都可以。會自動抓節拍，也可以自己打節奏。Apple Music 和 Spotify 下載的歌有鎖，不能匯入。</p>
+<ul id="songs" class="songs"></ul>
+<details id="gd"><summary class="btn">試聽和挑選遊戲曲風</summary>
+<p class="small" style="margin-top:14px">左邊的三角形是試聽，點名稱可以開或關。亮的才會在遊戲裡出現。</p><div class="bar"><button id="cyb">只留賽博曲風</button></div><div id="gens"></div></details></section>
+
+<style>
+.mods{display:grid;gap:14px;margin-top:18px!important}@media(min-width:900px){.mods{grid-template-columns:repeat(3,1fr)}}
+.mods>div{padding:18px 16px;--c:18px;display:grid;gap:12px;align-content:start}.mods h3{font-size:27px}.mods .r{--b:var(--cy)}.mods .p{--b:var(--mg)}.mods .g{--b:var(--ye)}.mods .r h3{color:var(--cy)}.mods .p h3{color:#ff6ba4}.mods .g h3{color:var(--ye)}
+.mods .step{margin:0}.mods legend{font-size:18px;color:var(--ink);margin-bottom:8px}.mods .sls{grid-template-columns:1fr;margin:0}.mods .sls li{--f:var(--p2)}.sub{display:grid;gap:12px}
+</style>
+<section id="mech"><h2>闖關機制</h2><div class="mods">
+<div class="cut r"><h3>休息點數</h3><p class="small">按下休息鍵，那幾秒不用打拍，漏掉的拍子會自動算進掉拍。點數用完還按，就直接輸。</p>
+<div class="step"><span>開局點數</span><button data-st="rp" data-d="-1" aria-label="開局點數減少">−</button><output id="o-rp"></output><button data-st="rp" data-d="1" aria-label="開局點數增加">+</button></div>
+<div class="step"><span>過幾關加 1 點</span><button data-st="re" data-d="-1" aria-label="間隔減少">−</button><output id="o-re"></output><button data-st="re" data-d="1" aria-label="間隔增加">+</button></div>
+<div class="step"><span>每次休息</span><button data-st="rl" data-d="-1" aria-label="休息時間減少">−</button><output id="o-rl"></output><button data-st="rl" data-d="1" aria-label="休息時間增加">+</button></div></div>
+<div class="cut p"><h3>懲罰關卡</h3><fieldset class="seg t3" id="puns"><legend class="vh">懲罰關卡要不要啟動</legend></fieldset>
+<div id="plim" class="sub"><fieldset class="seg" id="lims"><legend>單關失分多少會觸發</legend></fieldset><p class="small" id="pnote"></p><ul id="pens" class="sls sw"></ul></div></div>
+<div class="cut g"><h3>突襲挑戰</h3><label class="ck"><input type="checkbox" id="cg">闖關途中隨機突然出現</label>
+<div id="cbox" class="sub"><p class="small" id="cnote"></p><fieldset class="seg t3" id="cfs"><legend>出現機會</legend></fieldset><fieldset class="seg t3" id="cds"><legend>難度</legend></fieldset>
+<div class="step"><span>每次長度</span><button data-st="cl" data-d="-1" aria-label="長度減少">−</button><output id="o-cl"></output><button data-st="cl" data-d="1" aria-label="長度增加">+</button></div>
+<label class="btn">放突襲用的影片<input class="vh" type="file" id="cgv" accept="video/mp4,video/*" multiple></label><div id="clib" class="lib" hidden style="padding-top:0"></div></div></div>
+</div></section>
+
+<style>
+.two{display:grid;gap:20px;margin-top:16px!important}@media(min-width:620px){.two{grid-template-columns:1fr 1fr}}
+textarea{display:block;width:100%;min-height:162px;border:1px solid var(--ln);border-radius:0;background:var(--pn);padding:10px 12px;margin-top:8px;resize:vertical;line-height:1.7}textarea:focus-visible,select:focus-visible{outline-offset:0}
+#rules{margin-top:12px!important;padding-left:1.2em}#rules li::marker{color:var(--mg)}#rules li+li{margin-top:4px}
+</style>
+<section id="prize"><h2>獎勵與懲罰</h2><ul id="rules"></ul>
+<div class="two"><label><span class="lb">獎勵</span>（一行一個）<textarea id="reward"></textarea></label><label><span class="lb" style="color:#ff6ba4">懲罰</span>（一行一個）<textarea id="punish"></textarea></label></div></section>
+
+<style>
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 12px}.sl input{grid-column:1/3}.sl output{font:400 20px/1.3 var(--d);color:var(--ye)}
+#dot{width:44px;height:44px;border:3px solid var(--cy);flex:none;transform:rotate(45deg) scale(.7)}
+#log{list-style:none;padding:0;margin-top:10px!important}#log li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;padding:10px 0;border-top:1px solid var(--ln);align-items:baseline}#log b{font:400 22px/1 var(--d)}
+#start{position:sticky;bottom:0;background:#0b0917;border-top:2px solid var(--ye);padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px));z-index:3}
+#start>div{display:flex;gap:14px;align-items:center;justify-content:space-between;max-width:1040px;margin-inline:auto}#last{padding-bottom:10px}
+#start .go{min-height:56px;font-size:25px;flex:none;padding-inline:28px;--c:14px}#start span{line-height:1.35;font-size:14px;color:var(--mu)}#start span b{font:400 20px/1.2 var(--d);color:var(--ink)}
+</style>
+<section id="misc"><h2>聲音與畫面</h2>
+<div class="two"><div>
+<label class="sl">音樂音量<output id="mvo" class="num"></output><input type="range" id="mv" min="0" max="100"></label>
+<label class="sl">節拍提示音量<output id="cvo" class="num"></output><input type="range" id="cv" min="0" max="100"></label>
+</div><div>
+<label class="sl">畫面延遲校正<output id="lago" class="num"></output><input type="range" id="lag" min="-150" max="400" step="10"></label>
+<div style="display:flex;gap:14px;align-items:center"><button id="sync" style="flex:none">測試同步</button><span id="dot"></span><span class="small">手機喇叭直接播，不用調。藍牙耳機若慢半拍，調到方塊和聲音同時。</span></div>
+</div></div>
+<div class="two"><div><label class="ck"><input type="checkbox" id="fx">影片疊上霓虹掃描線</label><label class="ck"><input type="checkbox" id="rnd">長影片每次從隨機位置開始</label><label class="ck"><input type="checkbox" id="auto">每次開局自動重新洗牌</label></div>
+<div><label class="ck"><input type="checkbox" id="snd">放遊戲曲風或我的歌時，也保留影片的聲音</label><label class="ck"><input type="checkbox" id="rate">放遊戲曲風時，影片速度跟著 BPM 變</label></div></div>
+<div id="logs" hidden style="margin-top:28px"><h3>最近戰績</h3><ul id="log"></ul></div>
+<!--UPD-->
+</section>
+<div id="start"><div id="last" hidden><span id="lsum"></span><button id="cont">接著玩</button></div><div><span id="sum"></span><button class="go" id="go">開始闖關</button></div></div>
+</main>
+
+<style>
+#play{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+#play header{display:flex;gap:10px;align-items:center;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top,0px))}#play header div{flex:1;line-height:1.25}#play header b{font:400 23px/1.15 var(--d);display:block}#play header span{font-size:13px;display:block;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#play header button{flex:none;padding:4px 14px}
+#scr{flex:1;position:relative;overflow:hidden;background:#000;min-height:0}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#demo{position:absolute;inset:0;width:100%;height:100%}
+#scr::before,#scr::after{content:"";position:absolute;pointer-events:none;z-index:1}
+#scr::before{inset:8px;background:linear-gradient(var(--cy),var(--cy)) 0 0/26px 2px,linear-gradient(var(--cy),var(--cy)) 0 0/2px 26px,linear-gradient(var(--cy),var(--cy)) 100% 0/26px 2px,linear-gradient(var(--cy),var(--cy)) 100% 0/2px 26px,linear-gradient(var(--cy),var(--cy)) 0 100%/26px 2px,linear-gradient(var(--cy),var(--cy)) 0 100%/2px 26px,linear-gradient(var(--cy),var(--cy)) 100% 100%/26px 2px,linear-gradient(var(--cy),var(--cy)) 100% 100%/2px 26px;background-repeat:no-repeat;opacity:.8}
+#scr.fx::after{inset:0;background:linear-gradient(115deg,#19f0e01f,transparent 34% 66%,#ff2e7e24),repeating-linear-gradient(0deg,#0004 0 1px,transparent 1px 4px)}
+#cnt{position:absolute;inset:0;display:grid;place-items:center;font:400 min(50vw,36vh)/1 var(--d);text-shadow:-5px 0 var(--mg),5px 0 var(--cy),0 0 40px #000;pointer-events:none;z-index:2}
+#cue{position:absolute;left:18px;top:18px;background:#07060ed9;padding:6px 12px;font:400 18px/1.2 var(--d);pointer-events:none;z-index:2;border-left:3px solid var(--cy);max-width:calc(100% - 36px)}
+#lane{display:block;width:100%;height:96px}#prog{height:5px;background:#ffffff1a}#prog i{display:block;height:100%;background:var(--cy);width:0}
+#play footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+#play footer>button{min-height:72px;padding:6px 8px;font-size:24px;flex-direction:column;gap:3px;--c:15px;touch-action:manipulation}#play footer small{font:400 15px/1.15 var(--d);opacity:.9}
+#brest{--b:var(--cy);--f:#0a2a2e}#brest.on{--f:var(--cy);color:#04100f}#brest.no{--b:var(--rd);--f:repeating-linear-gradient(-45deg,#3a0b10 0 10px,#1a060c 10px 20px)}#brest.no:active{--f:var(--rd)}
+#bmiss{--b:var(--mg);--f:#4a0b2b}#bmiss:active{--f:var(--mg);color:#fff}#bmiss:disabled{opacity:.35}
+#ms{display:grid;justify-items:center;align-content:space-between;min-width:64px}#ms b{font:400 34px/1 var(--d)}#ms b.hit{animation:hit .22s}@keyframes hit{0%{transform:translateX(-5px);color:var(--mg)}50%{transform:translateX(5px);color:var(--cy)}}#bundo{min-height:36px;padding:2px 12px;font-size:17px;--c:7px;--b:var(--ln)}
+#play.pun{--cy:#ff2e7e;--ln:#7b2350;--pn:#1d0a18;--p2:#2b0f22;--bg:#0e050b}#play.cgx{--cy:#ff4a3d;--ln:#7d2a22;--bg:#0d0504}
+@media(max-height:480px){#lane{height:62px}#play footer{padding-block:5px}#play footer>button{min-height:50px;flex-direction:row;gap:10px}#ms{display:flex;gap:8px;align-items:center}}
+#sheet{position:absolute;inset:0;z-index:5;background:linear-gradient(#ffffff09 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,#ffffff09 1px,transparent 1px) 0 0/32px 100%,var(--bg);overflow-y:auto;display:grid;padding:22px 16px calc(22px + env(safe-area-inset-bottom,0px))}
+#sheet>div{width:100%;max-width:560px;margin:auto;display:grid;gap:16px}#sheet h2{font-size:clamp(42px,12vw,60px);line-height:1;outline:0;justify-self:start}
+.card{padding:16px;display:grid;gap:12px;--c:16px}.card.y{--b:var(--ye)}.card.m{--b:var(--mg)}
+.vs{grid-template-columns:116px minmax(0,1fr);align-items:center;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;align-items:end}.facts span{display:block;font-size:14px;color:var(--mu)}.facts b{font:400 27px/1.1 var(--d);overflow-wrap:anywhere}.facts .num{white-space:nowrap}.facts .big{font-size:46px;color:var(--ye)}
+.pat{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;align-items:center;font:400 18px/1.1 var(--d)}.pat div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}.pat i{height:20px;background:#ffffff14}.pat i:nth-child(4n+1){box-shadow:inset 0 -3px #ffffff40}.pat i.on{background:var(--cy)}
+.pips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font:400 21px/1.2 var(--d)}.pips i{width:15px;height:15px;background:var(--cy);transform:rotate(45deg) scale(.82)}.pips i.o{background:none;box-shadow:inset 0 0 0 2px var(--ln)}.pips span{margin-right:6px}.pips em{font-style:normal;color:var(--ye);margin-left:auto}
+.acts{display:grid;gap:10px}.acts .go{min-height:60px;font-size:25px;--c:15px}
+.miss{display:grid;grid-template-columns:68px 1fr 68px;gap:10px}.miss input{width:100%;text-align:center;font:400 54px/1 var(--d);border:2px solid var(--cy);border-radius:0;background:var(--pn);height:80px;-moz-appearance:textfield}.miss input::-webkit-inner-spin-button{appearance:none}.miss button{font-size:34px;padding:0}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.quick button{padding:4px}
+.rs{display:grid;grid-template-columns:3.4em minmax(0,1fr) 2.8em;gap:4px 10px;align-items:center;font-size:15px}.rs>div{height:20px;background:#ffffff14;position:relative;overflow:hidden}.rs>div i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--cy) 0 8px,transparent 8px 10px)}.rs>.num{text-align:end;font:400 22px/1 var(--d)}.rs small{grid-column:2/4;font-size:13px;color:var(--mu)}.rs u{position:absolute;top:0;bottom:0;width:3px;background:var(--ye)}.rs.dead>div i{background:var(--rd)}
+.fin{font:400 clamp(72px,23vw,128px)/.95 var(--d)!important}.fin.l{color:#fff;text-shadow:-4px 0 var(--mg),4px 0 var(--cy)}.fin.w{color:var(--ye);text-shadow:-3px 0 var(--mg),3px 0 var(--cy)}
+.fate{gap:8px}.fate p{display:grid;grid-template-columns:auto 1fr;gap:12px}.fate b{min-width:3em;font:400 21px/1.35 var(--d)}
+.slip{--b:var(--cy);--f:#072a2b;padding:20px;font:400 27px/1.35 var(--d);text-align:center;overflow-wrap:anywhere}.slip.bad{--b:var(--mg);--f:#3a0a22}
+#warn{position:absolute;inset:0;z-index:4;display:grid;grid-template-rows:26px 1fr 26px;background:#0d0504f2;text-align:center}#warn>i{background:repeating-linear-gradient(-45deg,var(--ye) 0 16px,#0d0504 16px 32px)}#warn>div{align-self:center;padding:10px 18px;display:grid;gap:10px;justify-items:center}#warn h2{font-size:clamp(50px,15vw,84px);color:var(--ye)}#warn .n{font:400 clamp(60px,18vw,110px)/1 var(--d);color:#fff}
+@media(max-height:480px){#warn>div{gap:4px}#warn h2{font-size:38px}#warn .n{font-size:44px}}
+#lc{display:block;width:100%;height:150px}#pad{min-height:min(38vh,300px);font-size:32px;--c:26px;--b:var(--mg);--f:#2b0719;touch-action:none;flex-direction:column}#pad.hit{--f:var(--mg)}
+#toast{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));margin:auto;pointer-events:none;max-width:460px;background:#0b0917;border:2px solid var(--ye);padding:12px 16px;z-index:60}
+</style>
+<div id="play" hidden role="dialog" aria-label="遊戲進行中">
+<header><div><b id="pst"></b><span id="pinfo" class="num"></span></div><button id="bfs" hidden>全螢幕</button><button id="bpause">暫停</button></header>
+<div id="scr"><video id="vid" playsinline muted></video><canvas id="demo" hidden aria-hidden="true"></canvas><div id="cnt" class="num"></div><div id="cue" class="num"></div><div id="warn" role="alert" hidden></div></div>
+<canvas id="lane" aria-hidden="true"></canvas><div id="prog"><i></i></div>
+<footer><button id="brest"></button><div id="ms"><b id="mnum" class="num">0</b><button id="bundo" aria-label="掉拍減一">−1</button></div><button id="bmiss"></button></footer>
+<div id="sheet" hidden></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+/*GAME*/
+</script></body></html>
