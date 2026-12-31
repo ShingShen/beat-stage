@@ -156,12 +156,12 @@ function songChart({it,D,secs,rate=1,loop=true,head=false,tag}){
  const sec=(b[L[L.length-1].i+bar]-b[L[0].i])/L.length/rate,N=L.length,want=Math.max(2,Math.round(secs/sec)),runs=[];
  if(N>=want){let j=0;if(!head&&N>want){const c=[];for(let k=0;k+want<=N;k+=N>want+8?4:1){let e=0;for(let q=0;q<want;q++)e+=L[k+q].e;c.push([k,e])}c.sort((a,b)=>b[1]-a[1]);j=pick(c.slice(0,Math.ceil(c.length*.6)))[0]}runs.push([j,want])}
  else for(let left=loop?want:N;left>0;left-=N)runs.push([0,Math.min(left,N)]);
- const g={id:it.id,n:tag||it.name.replace(/\.[^.]{1,5}$/,'')},v=clamp(Math.min(.16/(m.rms||.16),1.3/(m.pk||1)),.2,2.2),i0=L[runs[0][0]].i,cb=(b[i0+1]-b[i0])/rate,T0=4*cb,ev=[],hits=[],parts=[],bars=[],au=[],names=new Map,mine={n:'你打的節奏',s:[],own:1};
+ const g={id:it.id,n:tag||it.name.replace(/\.[^.]{1,5}$/,'')},v=clamp(Math.min(.16/(m.rms||.16),1.3/(m.pk||1)),.2,2.2),i0=L[runs[0][0]].i,cb=(b[i0+1]-b[i0])/rate,T0=4*cb,ev=[],hits=[],parts=[],bars=[],au=[],cuts=[],names=new Map,mine={n:'你打的節奏',s:[],own:1};
  const beep=(t,hi)=>ev.push({t,k:0,f:(T,q)=>tick(T,q,hi)});for(let k=0;k<4;k++)beep(k*cb,!k);
  let t=T0,prev=null,run=0,lo=999,hi=0;const live=L.reduce((s,x)=>s+x.e,0)/N;
  runs.forEach(([j,n],ri)=>{
   const a=L[j].i,z=L[j+n-1].i+bar,last=ri===runs.length-1,pre=ri?.012:Math.min(T0,Math.max(0,b[a]/rate)),tail=last?Math.min(1.1,Math.max(0,(m.dur-b[z])/rate)):.012;
-  let s=b[a]-pre*rate,at=t-pre,d=pre+(b[z]-b[a])/rate+tail,fi=ri?.024:Math.max(.01,pre*.85);
+  if(ri)cuts.push({t,s:b[a]});let s=b[a]-pre*rate,at=t-pre,d=pre+(b[z]-b[a])/rate+tail,fi=ri?.024:Math.max(.01,pre*.85);
   while(d>45){au.push({it,t:at,s,d:30.012,r:rate,v,fi,fo:.012});at+=30;s+=30*rate;d-=30;fi=.012}
   au.push({it,t:at,s,d,r:rate,v,fi,fo:last?Math.max(.05,tail*.9):.024});
   const T=k=>t+(b[k]-b[a])/rate;
@@ -179,7 +179,7 @@ function songChart({it,D,secs,rate=1,loop=true,head=false,tag}){
  });
  if(hits.length<2)return null;if(m.fix&&hi-lo<3)lo=hi=Math.round((60*bar/sec));
  ev.sort((a,b)=>a.t-b.t);
- return{songs:[{g,bpm:Math.round(60/cb),t:T0}],lo,hi,ev,hits,parts,bars,counts:[{t:0,beat:cb}],T0,end:t,dur:t+1.1,look:D.look,au,own:it};
+ return{songs:[{g,bpm:Math.round(60/cb),t:T0}],lo,hi,ev,hits,parts,bars,counts:[{t:0,beat:cb}],T0,end:t,dur:t+1.1,look:D.look,au,cuts,own:it};
 }
 // 好幾段接成一關
 function chain(cs){
@@ -194,10 +194,11 @@ const partAt=(ch,t)=>{let p=ch.parts?.[0];for(const x of ch.parts||[])if(x.t<=t+
 const load=a=>a.p||(a.p=pull(a.it,a.s,a.s+a.d*a.r+.05,ac).then(b=>{a.b=b}));
 const warm=(ch,from=0)=>Promise.all((ch.au||[]).filter(a=>a.t+a.d>from&&a.t<from+8).map(load));   // 開始前先把頭幾秒解碼好
 const free=ch=>{for(const a of ch?.au||[])a.p=a.b=null};
-// from 從第幾秒開始，lead 先數幾拍再開始
-function start(ch,onend,{max=1e9,from=0,quiet,lead=0}={}){
- stop();const lb=lead?60/(partAt(ch,from)?.bpm||120):0,m=ac.createGain();m.connect(sng);
- seq={ch,q:buses(ch,quiet),m,src:new Set,ns:[],from,lead,lb,i:Math.max(0,ch.ev.findIndex(e=>e.t>=from-.001)),t0:ac.currentTime+.15+lead*lb-from,end:Math.min(max,ch.dur),onend};
+// from 從第幾秒開始，lead 先數幾拍再開始；t0 是指定好的起點，影片原聲用來對齊畫面
+const leadBeat=(ch,from)=>60/(partAt(ch,from)?.bpm||120);
+function start(ch,onend,{max=1e9,from=0,quiet,lead=0,t0}={}){
+ stop();const lb=lead?leadBeat(ch,from):0,m=ac.createGain();m.connect(sng);
+ seq={ch,q:buses(ch,quiet),m,src:new Set,ns:[],from,lead,lb,i:Math.max(0,ch.ev.findIndex(e=>e.t>=from-.001)),t0:t0||ac.currentTime+.15+lead*lb-from,end:Math.min(max,ch.dur),onend};
  for(let k=0;k<lead;k++)tick(seq.t0+from-(lead-k)*lb,seq.q[0],!k);
  seq.k=setInterval(pump,25);pump();
 }

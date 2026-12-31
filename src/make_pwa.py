@@ -24,12 +24,9 @@ r('<meta name="viewport" content="width=device-width,initial-scale=1"><meta name
 r('</style></head><body>', '''
 /* iPhone：狀態列墊深色底，內容避開瀏海和底部橫條，連點不會放大或選到字 */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior-y:none}
-body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#07060e;z-index:30}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:#07060e;z-index:15}
 #home{padding-top:env(safe-area-inset-top,0px)}
 main>section:not(#hero),html #hero>div,html #start{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-html #play header,html #play footer{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
-html #sheet{padding-top:calc(22px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-html #cue{left:max(18px,env(safe-area-inset-left,0px))}
 button,.btn,.seg label,.ck,#play header,#play footer,#scr,#lane{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 </style></head><body>''')
 
@@ -47,7 +44,7 @@ r('最後看積分是領獎還是受罰。</p></div></section>\n<!--INST-->', ''
 <li><span>往下找「加入主畫面」。如果有「打開為網頁 App」，保持開啟，再按「加入」。</span></li>
 <li><span>有網路時，從主畫面的圖示打開一次。看到「可以離線玩了」就完成。</span></li></ol>
 <p>影片和歌等裝好再放，這裡放的不會帶過去。</p></section>''')
-r('<!--UPD-->', '''<details id="upd"><summary class="btn">用檔案更新遊戲</summary><p class="small" style="margin-top:12px">拿到新版的遊戲檔（.html）後，先存到手機的「檔案」，再從這裡選它。不用連網，影片、歌和設定都會留著。目前是 2.0 版。</p><div class="bar"><label class="btn go">選新版檔案<input class="vh" type="file" id="updf" accept=".html,text/html"></label></div></details>''')
+r('<!--UPD-->', '''<details id="upd"><summary class="btn">用檔案更新遊戲</summary><p class="small" style="margin-top:12px">拿到新版的遊戲檔（.html）後，先存到手機的「檔案」，再從這裡選它。不用連網，影片、歌和設定都會留著。目前是 2.1 版。</p><div class="bar"><label class="btn go">選新版檔案<input class="vh" type="file" id="updf" accept=".html,text/html"></label></div></details>''')
 s = s.replace('accept="video/mp4,video/*"', 'accept="video/*"')
 
 r('window.__back=()=>', '''/* ---------- 主畫面版：離線快取、安裝引導、用檔案更新 ---------- */

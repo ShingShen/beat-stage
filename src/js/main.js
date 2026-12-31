@@ -11,7 +11,7 @@ document.querySelectorAll('.sw').forEach(w=>w.addEventListener('change',e=>{cons
 $('home').addEventListener('click',e=>{const d=e.target.closest('[data-del]'),l=e.target.closest('[data-lab]');if(d)remove(d.dataset.del);else if(l)openLab(l.dataset.lab)});
 for(const i of['reward','punish'])$(i).addEventListener('input',e=>{S[i]=e.target.value;save()});
 for(const i of['mv','cv','lag'])$(i).addEventListener('input',e=>{S[i]=+e.target.value;vol();texts();save()});
-const CKS=['snd','rnd','rate','auto','fx','keep','sv','ss','sg','cg'];for(const i of CKS)$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});
+const CKS=['snd','rnd','rate','auto','turn','keep','sv','ss','sg','cg'];for(const i of CKS)$(i).addEventListener('change',e=>{S[i]=e.target.checked;save()});
 $('cg').addEventListener('change',texts);for(const i of['sv','ss','sg'])$(i).addEventListener('change',e=>{if(!S.sv&&!S.ss&&!S.sg){S[i]=true;e.target.checked=true;save();toast('至少要留一種音樂來源')}});
 $('keep').addEventListener('change',()=>{if(S.keep)items.filter(v=>!v.bad).forEach(v=>{put(v);note(v)});else{drop();toast('已清掉保存的檔案，這次還能繼續玩')}});
 // 設定頁的聲音：同步測試和曲風試聽一次只放一個
@@ -33,10 +33,11 @@ on('sync',async()=>{
 });
 on('go',()=>{hush();begin()});on('cont',()=>{hush();const r=lastRun();if(r)begin(r);else texts()});
 on('bpause',pause);on('bmiss',()=>miss(1));on('bundo',()=>miss(-1));on('brest',rest);
-if(document.fullscreenEnabled){$('bfs').hidden=false;on('bfs',()=>{(document.fullscreenElement?document.exitFullscreen():$('play').requestFullscreen()).catch(()=>toast('這裡不能切換全螢幕'))})}
+if(document.fullscreenEnabled){$('bfs').hidden=false;on('bfs',()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('這裡不能切換全螢幕'))})}
 addEventListener('keydown',e=>{if(mode==='lab'&&lab?.rec&&e.code==='Space'){e.preventDefault();if(!e.repeat)tapIt();return}if(mode!=='play'||e.repeat)return;const k=e.key.toLowerCase();if(e.code==='Space'||e.key==='Escape'){e.preventDefault();pause()}else if(k==='m')miss(1);else if(k==='r')rest()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(mode==='play')pause();else if(mode==='warn'){clearInterval(cd);cd=0;stop();V.pause();askPause()}else if(mode==='home')hush();else if(mode==='lab'){if(lab.rec)lab.rec=null;stopLab();drawLabUI()}else if(mode==='pun'&&cd)$('bw').click();else if(seq&&mode==='intro'){stop();$('bt').textContent='播放音樂'}sil?.pause()});
-const laneRO=new ResizeObserver(()=>{if(mode==='play')size();else if(mode==='lab')labDraw(lab.pos)});laneRO.observe(C);laneRO.observe($('scr'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(mode==='play')pause();else if(mode==='warn'){clearInterval(cd);cd=0;stop();halt();askPause()}else if(mode==='home')hush();else if(mode==='lab'){if(lab.rec)lab.rec=null;stopLab();drawLabUI()}else if(mode==='pun'&&cd)$('bw').click();else if(seq&&mode==='intro'){stop();$('bt').textContent='播放音樂'}sil?.pause()});
+on('bturn',()=>{S.turn=!$('stage').classList.contains('turn');$('turn').checked=S.turn;save();layout()});on('bzoom',()=>{const k=wide()?'fw':'fp';S[k]=!S[k];save();layout()});
+const laneRO=new ResizeObserver(()=>{layout();if(mode==='lab')labDraw(lab.pos)});laneRO.observe(C);laneRO.observe($('view'));
 document.fonts?.load('40px "WDXL Lubrifont TC"','拍休息').catch(()=>{});
 
 /* ---------- 開機 ---------- */

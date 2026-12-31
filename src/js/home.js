@@ -1,5 +1,6 @@
 /* ---------- 設定與儲存 ---------- */
-const KEY='beatstage1',RUN='beatstage-run',S={v:2,diff:1,n:5,secs:45,mv:75,cv:85,lag:0,snd:false,rnd:true,rate:false,auto:false,fx:true,keep:true,log:[],off:[],
+const KEY='beatstage1',RUN='beatstage-run',S={v:2,diff:1,n:5,secs:45,mv:75,cv:85,lag:0,snd:false,rnd:true,rate:false,auto:false,keep:true,log:[],off:[],
+ turn:true,fp:false,fw:false,      // 橫式影片自動轉橫；直式、橫式影片要不要放大裁切
  sv:true,ss:true,sg:true,        // 音樂來源：影片原聲、我的歌、遊戲曲風
  pun:'ask',lim:300,              // 懲罰關卡：off 關閉、ask 先問我、auto 直接進
  rp:3,re:2,rl:10,                // 休息：開局點數、過幾關加 1 點(0 不加)、每次幾秒
@@ -54,7 +55,7 @@ async function addFiles(list,k='v',slot){
  const add=fs.map((f,i)=>({id:k+R().toString(36).slice(2,9),k,name:f.name,f,url:URL.createObjectURL(f),dur:0,th:'',at:Date.now()+i,bad:false,ms:'wait'}));
  items.push(...add);if(slot&&add[0])slot.pin=add[0].id;if(k==='v')deal();drawAll();
  for(const v of add){
-  if(k!=='s'){await probe(v);if(v.bad){v.bad=false;await nap(500);await probe(v)}if(v.bad){   // 偶爾會載入失敗，再試一次才算播不了
+  if(k!=='s'){await probe(v);for(let i=1;v.bad&&i<3;i++){v.bad=false;await nap(i*600);await probe(v)}if(v.bad){   // 偶爾會載入失敗，再試兩次才算播不了
    toast('「'+v.name+'」這個瀏覽器播不了，請轉成 H.264 的 MP4');unpin(v.id);if(k==='v')deal();drawAll();continue}}
   if(!byId(v.id))continue;if(S.keep)put(v);drawAll();study(v);
  }
