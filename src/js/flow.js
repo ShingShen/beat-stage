@@ -1,25 +1,26 @@
 /* ---------- 遊戲流程 ---------- */
 const sheet=$('sheet');let wl,cd=0,tok=0;   // tok：等載入時如果又按了別的，舊的就作廢
-function show(html){clearInterval(cd);cd=0;sheet.innerHTML='<div>'+html+'</div>';held=['pause','ask'].includes(mode)&&$('stage').classList.contains('turn');sheet.hidden=false;sheet.scrollTop=0;layout();const h=sheet.querySelector('h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
+// 面板要直的還是橫的，看你現在怎麼拿手機：玩到一半跳出來的，就照影片的方向。k 是最終舞台各種過場的樣式
+function show(html,k=''){clearInterval(cd);cd=0;sheet.innerHTML='<div>'+html+'</div>';sheet.dataset.k=k;held=(['pause','ask','end'].includes(mode)||mode==='gate'&&!!G.end.why)&&$('stage').classList.contains('turn');sheet.hidden=false;sheet.scrollTop=0;layout();const h=sheet.querySelector('h2');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
 const on=(id,f)=>$(id).addEventListener('click',f),big=(t,c='')=>`<h2 class="gx ${c}" data-t="${esc(t)}">${esc(t)}</h2>`;
-const wake=async()=>{try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch{}},skin=c=>{$('play').classList.remove('pun','cgx');if(c)$('play').classList.add(c)};
+const wake=async()=>{try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch{}},skin=c=>{const L=$('play').classList;L.remove('pun','cgx','win','hell');if(c)L.add(c);$('stage').classList.toggle('party',c==='win');$('pads').hidden=c!=='win';$('stage').classList.remove('idle','over')},SK={pun:'pun',cg:'cgx',win:'win',hell:'hell'};
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 // 一場的進度存在裝置裡，App 被系統關掉也能接著玩
-const keepRun=()=>{try{const{i,rr,diff,secs,lim,pun,used,rest,re,rl,cg,cf,cd,cl,sv,ss,sg}=G;localStorage.setItem(RUN,JSON.stringify({at:Date.now(),i,rr,diff,secs,lim,pun,used,rest,re,rl,cg,cf,cd,cl,sv,ss,sg,st:G.st.map(s=>({v:s.v?s.v.id:'',m:s.m||'',pts:s.pts,base:s.base,tot:s.tot,n:s.n,back:s.back,plan:s.plan,no:s.no,p:s.p?{kind:'pun',done:true,ok:s.p.ok}:0,c:s.c?{kind:'cg',done:true,ok:s.c.ok}:0}))}))}catch{}};
+const keepRun=()=>{try{const{i,rr,diff,secs,lim,pun,used,rest,re,rl,cg,cf,cd,cl,sv,ss,sg}=G;localStorage.setItem(RUN,JSON.stringify({at:Date.now(),i,rr,diff,secs,lim,pun,used,rest,re,rl,cg,cf,cd,cl,sv,ss,sg,end:G.end||0,st:G.st.map(s=>({v:s.v?s.v.id:'',m:s.m||'',pts:s.pts,base:s.base,tot:s.tot,n:s.n,back:s.back,plan:s.plan,no:s.no,p:s.p?{kind:'pun',done:true,ok:s.p.ok}:0,c:s.c?{kind:'cg',done:true,ok:s.c.ok}:0}))}))}catch{}};
 const dropRun=()=>{try{localStorage.removeItem(RUN)}catch{}};
-function lastRun(){try{const r=JSON.parse(localStorage.getItem(RUN));return r&&r.rl&&Date.now()-r.at<3*864e5&&r.i>0&&r.i<r.st.length&&DIFF[r.diff]?r:null}catch{return null}}
+function lastRun(){try{const r=JSON.parse(localStorage.getItem(RUN));return r&&r.rl&&Date.now()-r.at<3*864e5&&DIFF[r.diff]&&(r.end||r.i>0&&r.i<r.st.length)?r:null}catch{return null}}
 
 function begin(run){
  permit();
  if(run)G={...run,st:run.st.map(s=>({...s,v:s.v?byId(s.v)||pick(good())||null:null}))};
  else{if(S.auto)deal();G={i:0,diff:S.diff,secs:S.secs,pun:S.pun,lim:S.lim,rr:DIFF[S.diff].rr,rest:S.rp,re:S.re,rl:S.rl,cg:S.cg,cf:S.cf,cd:S.cd,cl:S.cl,sv:S.sv,ss:S.ss,sg:S.sg,used:[],st:slots.map(s=>{const v=slotVid(s);return{v:v?.bad?null:v,m:s.m||''}})};dropRun()}
- enterPlay();intro(true);
+ enterPlay();G.end?gate():intro(true);
 }
 function enterPlay(){$('play').hidden=false;$('home').inert=true;document.body.style.overflow='hidden';layout();wake()}
-function home(){clearInterval(cd);cd=0;stop();sil?.pause();stopVid();for(const s of G?.st||[])for(const x of[s,s.p,s.c])free(x?.ch);whole={};mode='home';G=null;try{wl?.release()}catch{}tok++;$('play').hidden=true;$('warn').hidden=true;skin('');held=false;layout();$('home').inert=false;document.body.style.overflow='';texts();drawAll()}
+function home(){clearInterval(cd);cd=0;stop();sil?.pause();stopVid();shut();noFx();free(G?.fin?.ch);for(const s of G?.st||[])for(const x of[s,s.p,s.c])free(x?.ch);whole={};mode='home';G=null;try{wl?.release()}catch{}tok++;$('play').hidden=true;$('warn').hidden=true;skin('');held=false;layout();$('home').inert=false;document.body.style.overflow='';texts();drawAll()}
 // 目前正在玩的東西：一般關卡、它後面的懲罰關卡(kind pun)、或中途插進來的突襲挑戰(kind cg)
-const cur=()=>{const s=G.st[G.i];return s.c&&s.c.live?s.c:s.p&&!s.p.done?s.p:s};
-const nameOf=x=>x.kind==='cg'?'突襲挑戰':x.kind==='pun'?`懲罰關卡（第 ${G.i+1} 關）`:`第 ${G.i+1} / ${G.st.length} 關`;
+const cur=()=>{if(G.fin)return G.fin;const s=G.st[G.i];return s.c&&s.c.live?s.c:s.p&&!s.p.done?s.p:s};
+const nameOf=x=>TITLE[x.kind]||(x.kind==='cg'?'突襲挑戰':x.kind==='pun'?`懲罰關卡（第 ${G.i+1} 關）`:`第 ${G.i+1} / ${G.st.length} 關`);
 
 /* 這一關用哪種音樂：指定的優先，不然從打開的來源裡抽 */
 const nextSong=()=>{const L=songsOn(),n=x=>G.used.filter(u=>u===x.id).length,m=Math.min(...L.map(n)),x=pick(L.filter(x=>n(x)===m));G.used.push(x.id);return x};
@@ -61,7 +62,7 @@ ${many?`<p>接著換：${c.songs.slice(1).map(x=>esc(x.g.n)).join('、')}</p>`:'
 function offer(){
  mode='offer';const s=G.st[G.i],D=DIFF[G.diff],lost=1000-s.base;skin('pun');
  show(`${big('懲罰關卡？')}<p>第 ${G.i+1} 關失分 ${lost}，超過 ${G.lim} 分的門檻。要不要進去，由你決定。</p>
-<div class="card cut fate"><p><b>進去過關</b><span>${D.line} 分以上，拿回 ${Math.round(lost/2)} 分</span></p><p><b>進去沒過</b><span>最後多抽 1 個懲罰</span></p><p><b>不進去</b><span>失分照扣，沒有別的懲罰</span></p></div>
+<div class="card cut fate"><p><b>進去過關</b><span>${D.line} 分以上，拿回 ${Math.round(lost/2)} 分</span></p><p><b>進去沒過</b><span>再扣 100 分</span></p><p><b>不進去</b><span>失分照扣，沒有別的懲罰</span></p></div>
 <div class="acts"><button class="go" id="by">進懲罰關卡</button><button id="bn">不進去，下一關</button></div>`);
  on('by',()=>punish(true));on('bn',()=>{s.no=1;next()});
 }
@@ -72,7 +73,7 @@ function punish(fresh){
  const c=s.p.ch;loadVid(s.p.v);
  show(`${big('懲罰關卡')}<p>第 ${G.i+1} 關失分 ${lost}，超過 ${G.lim} 分的門檻。</p>
 <div class="card cut"><div class="facts"><div><span>音樂</span><b>${esc(c.songs[0].g.n)}</b></div><div><span>BPM</span><b class="num">${bpms(c)}</b></div><div><span>要跟的拍</span><b class="num">${c.hits.length}</b></div></div>${patRows(c)}</div>
-<div class="card cut fate"><p><b>過關</b><span>${D.line} 分以上，拿回 ${back} 分</span></p><p><b>沒過</b><span>最後多抽 1 個懲罰</span></p></div>
+<div class="card cut fate"><p><b>過關</b><span>${D.line} 分以上，拿回 ${back} 分</span></p><p><b>沒過</b><span>再扣 100 分</span></p></div>
 <div class="card cut">${pips()}</div>
 <div class="acts"><button class="go" id="bs">開始懲罰關卡</button><button id="bw">先等一下</button></div>`);
  on('bs',run);on('bw',()=>{if(cd){clearInterval(cd);cd=0;stop();$('bs').textContent='開始懲罰關卡';$('bw').textContent='回到設定'}else home()});
@@ -86,7 +87,7 @@ const siren=async(d,hot)=>{const m=mode;if(!await audio()||mode!==m)return;const
 function ambush(pos){
  const s=G.st[G.i],k=G.diff+G.cd,H=DIFF[Math.min(3,k)],L=good('c'),M=good().filter(v=>v!==s.v),v=pick(L.length?L:M.length?M:good())||null;
  s.hold={pos,vt:V.hidden?null:V.currentTime};s.cgAt=0;stop();halt();
- s.c={kind:'cg',live:true,v,miss:0,ch:compose(v,'',{D:k>3?{...H,lo:H.lo*1.06,hi:H.hi*1.06}:H,p:.6,secs:G.cl,wild:true})};warnCg();
+ s.c={kind:'cg',live:true,v,miss:0,ch:compose(v,'',{D:k>3?{...H,lo:H.lo*1.06,hi:H.hi*1.06}:H,p:.6,secs:G.cl,wild:2})};warnCg();
 }
 function warnCg(){
  mode='warn';const s=G.st[G.i],c=s.c.ch;skin('cgx');buzz([80,60,80,60,200]);$('brest').className='no';$('brest').innerHTML='休息失效<small>按了就輸</small>';$('bmiss').innerHTML='掉拍<small>按了就輸</small>';$('pst').textContent='突襲挑戰';$('pinfo').textContent=`${c.songs[0].g.n}・${bpms(c)} BPM`;$('cnt').textContent=$('cue').textContent='';
@@ -100,45 +101,46 @@ function askCg(){
 }
 // 回到原本的關卡，先數四拍再接著打
 async function again(pos,vt){
- const s=cur(),c=s.ch,my=++tok,b=$('bc')||$('by');if(pos<c.T0)pos=0;const o=pos?{from:pos,lead:4}:{};skin(s.kind==='pun'?'pun':s.kind==='cg'?'cgx':'');if(b)b.textContent='準備中…';
+ const s=cur(),c=s.ch,my=++tok,b=$('bc')||$('by');if(pos<c.T0)pos=0;const o=pos?{from:pos,lead:4}:{};skin(SK[s.kind]);if(b)b.textContent='準備中…';
  if(!await audio()||my!==tok)return;await warm(c,pos).catch(()=>{});if(!G||my!==tok)return;
- if(vt!==undefined||c.film)film(s,vt);else if(!V.hidden)V.play().catch(()=>{});
+ if(vt!==undefined||c.film)film(s,vt);else if(!V.hidden&&!V.ended)V.play().catch(()=>{});
  if(c.film&&!V.hidden)o.t0=await roll(c,pos,pos?4*leadBeat(c,pos):0);if(!G||my!==tok)return;if(document.hidden){halt();return askPause(pos)}
  $('warn').hidden=true;sheet.hidden=true;mode='play';wake();layout();hp=c.hits.findIndex(h=>h.t>=pos-.01);if(hp<0)hp=c.hits.length;pp=0;$('pst').textContent=nameOf(s);
- start(c,s.kind==='cg'?askCg:enter,o);if(s.rz&&pos<s.rz.to)restCue(s);hud(1);spin();
+ start(c,after(s),o);if(s.rz&&pos<s.rz.to)restCue(s);hud(1);spin();
 }
 
 async function run(){
  clearInterval(cd);cd=0;const my=++tok,x=cur(),c=x.ch,cg=x.kind==='cg',b=$('bs');stop();wake();
  if(x.r0!=null)G.rest=x.r0;x.miss=0;x.rm=0;x.rz=null;for(const h of c.hits)h.r=0;   // 重來時把這次用掉的休息點數還回來
- $('pst').textContent=nameOf(x);$('cnt').textContent=$('cue').textContent='';film(x);
- const wait=mode==='warn'?'warn':'load',back=()=>{halt();cg?askPause():x.kind?punish(false):intro(false)};mode=wait;if(b&&c.au)b.textContent='準備中…';
+ $('pst').textContent=nameOf(x);$('cnt').textContent=$('cue').textContent='';film(x,x.fin?0:undefined);skin(SK[x.kind]);
+ const wait=mode==='warn'?'warn':'load',back=()=>{halt();if(x.fin){G.end.hold=1;return gate()}cg?askPause():x.kind?punish(false):intro(false)};mode=wait;if(b&&c.au)b.textContent='準備中…';
  const ok=await audio();if(ok)await warm(c).catch(()=>{});if(!G||my!==tok)return;if(!ok)return back();
  const t0=c.film&&!V.hidden?await roll(c,0):0;if(!G||my!==tok)return;if(document.hidden)return back();
- $('warn').hidden=true;sheet.hidden=true;mode='play';layout();hp=pp=0;start(c,cg?askCg:enter,{t0});hud(1);spin();
+ $('warn').hidden=true;sheet.hidden=true;mode='play';layout();hp=pp=0;if(x.fin)setSky('ember');start(c,after(x),{t0});hud(1);spin();
 }
 
 /* 休息：這段時間的拍子自動算掉拍。沒點數或突襲挑戰時按到，直接輸 */
 function rest(){
- if(mode!=='play'||!seq)return;const x=cur(),t=clock();if(x.kind==='cg')return lose('突襲挑戰時按了休息鍵');
+ if(mode!=='play'||!seq)return;const x=cur(),t=clock();if(x.fin)return x.kind==='hell'&&beg(x);if(x.kind==='cg')return lose('突襲挑戰時按了休息鍵');
  if(x.rz&&t<x.rz.to||t<seq.from)return;if(G.rest<1)return lose('休息點數用完了還按休息鍵');
  G.rest--;const a=Math.max(t,x.ch.T0-.2);x.rz={a,to:a+G.rl};for(const h of x.ch.hits)if(h.t>a&&h.t<=x.rz.to)h.r=1;buzz(30);restCue(x);hud(1);
 }
 function restCue(x){const s=seq,n=ac.currentTime,to=s.t0+x.rz.to;for(const q of s.q){q.c.gain.setTargetAtTime(.12,n,.02);q.c.gain.setTargetAtTime(1,Math.max(n,to-.05),.008)}
  const q={b:s.q[0].b,c:s.q[0].b};for(let i=3;i>=0;i--)if(to-i*.5>n)tone(to-i*.5,i?620:1240,i?.09:.3,.16,'square',q.b,{cut:3000})}
-const miss=d=>{if(mode!=='play'||!seq)return;const x=cur();if(x.kind==='cg'){if(d>0)lose('突襲挑戰掉拍');return}if(d>0&&x.rz&&clock()<x.rz.to)return;x.miss=clamp(x.miss+d,0,x.ch.hits.filter(h=>!h.r).length);if(d>0){buzz(20);const m=$('mnum');m.classList.remove('hit');void m.offsetWidth;m.classList.add('hit')}hud(1)};
+const miss=d=>{if(mode!=='play'||!seq)return;const x=cur();if(x.kind==='cg'){if(d>0)lose('突襲挑戰掉拍');return}if(d>0&&x.rz&&clock()<x.rz.to)return;x.miss=clamp(x.miss+d,0,x.ch.hits.filter(h=>!h.r).length);if(d>0){buzz(20);const m=$('mnum');m.classList.remove('hit');void m.offsetWidth;m.classList.add('hit');if(x.kind==='hell')jab(x)}hud(1)};
 let hk='';function hud(force){
- const x=cur(),cg=x.kind==='cg',t=seq?clock():0,z=!!(x.rz&&t<x.rz.to),left=z?Math.ceil(x.rz.to-Math.max(t,x.rz.a)):0,none=cg||!z&&G.rest<1,k=[cg,z,left,G.rest,x.miss,x.rm].join();if(k===hk&&!force)return;hk=k;
- $('brest').className=none?'no':z?'on':'';$('brest').innerHTML=cg?'休息失效<small>按了就輸</small>':z?`休息中 ${left}<small>漏拍自動算</small>`:none?'沒點數了<small>按了就輸</small>':`休息 ${G.rl} 秒<small>剩 ${G.rest} 點</small>`;
+ const x=cur(),cg=x.kind==='cg',hl=x.kind==='hell',t=seq?clock():0,z=!!(x.rz&&t<x.rz.to),left=z?Math.ceil(x.rz.to-Math.max(t,x.rz.a)):0,none=cg||hl||!z&&G.rest<1,k=[cg,z,left,G.rest,x.miss,x.rm,x.kind,x.beg].join();if(k===hk&&!force)return;hk=k;
+ $('brest').className=none?'no':z?'on':'';$('brest').innerHTML=hl?`求饒<small>${PLEA[(x.beg||0)%PLEA.length]}</small>`:cg?'休息失效<small>按了就輸</small>':z?`休息中 ${left}<small>漏拍自動算</small>`:none?'沒點數了<small>按了就輸</small>':`休息 ${G.rl} 秒<small>剩 ${G.rest} 點</small>`;
  $('bmiss').innerHTML=cg?'掉拍<small>按了就輸</small>':'掉拍 +1<small>漏一拍按一下</small>';$('bmiss').disabled=z;$('mnum').textContent=x.miss+(x.rm||0);$('bundo').hidden=cg;$('bundo').disabled=!x.miss;
 }
-function lose(why){stop();halt();buzz([200,80,400]);G.dead={why,i:G.i};const m=ac&&ac.state==='running';if(m)start({ev:[{t:0,f:(t,q)=>{tone(t,420,1.1,.3,'sawtooth',q.b,{to:60,cut:2400,ct:200});hiss(t,.7,.22,'bandpass',900,q.b);KICK.hard(t,q)}}],dur:1.6});result()}
 
 function pause(){
- if(mode!=='play')return;const x=cur(),pos=seq?Math.max(seq.from,ac.currentTime-seq.t0):0;mode='pause';stop();ac.suspend();sil?.pause();halt();askPause(pos);
+ if(mode!=='play')return;const x=cur(),pos=seq?Math.max(seq.from,ac.currentTime-seq.t0):0;mode='pause';stop();ac.suspend();sil?.pause();halt();shut();setSky('');askPause(pos);
 }
 function askPause(pos=0){
  mode='pause';const x=cur(),cg=x.kind==='cg',pen=x.kind==='pun';$('warn').hidden=true;
+ if(x.fin){const win=x.kind==='win';show(`${big(win?'暫停中':'想逃？')}<p>${win?`${TITLE.win}，已經打了 ${x.taps} 下。`:`${TITLE.hell}，目前又掉了 ${x.miss} 拍。`}</p><div class="acts"><button class="go" id="bc">${win?'繼續':'回去受罰'}</button><button id="bsk">${win?'直接收場':'投降，直接看結局'}</button><button id="bq">先離開，回到設定</button></div>`);
+  x.at=pos;on('bc',()=>win?party(1):pos?again(pos):run());on('bsk',finish);return on('bq',()=>{ac?.resume();home()})}
  show(`${big('暫停中')}<p>${cg?'突襲挑戰進行到一半。':`${pen?'懲罰關卡':`第 ${G.i+1} 關`}，目前掉 ${x.miss+(x.rm||0)} 拍，休息點數剩 ${G.rest}。`}</p><div class="acts"><button class="go" id="bc">繼續</button>${cg?'<button class="red" id="bl">認輸</button>':`<button id="bre">重來這一關</button><button id="bsk">${pen?'放棄（算沒過）':'放棄這一關（0 分）'}</button><button id="bq">先離開，回到設定</button>`}</div>${cg?'<p class="small">這裡離開就算輸。</p>':G.i?`<p class="small">離開後可以從第 ${G.i+1} 關接著玩。</p>`:''}`);
  on('bc',()=>{if(cg&&!pos)warnCg();else again(pos)});
  if(cg)return on('bl',()=>lose('突襲挑戰認輸'));
@@ -150,39 +152,21 @@ const rateOf=(m,n)=>Math.round(1000*(1-m/n));
 function settle(){
  const s=G.st[G.i],x=cur(),m=x.miss+(x.rm||0),b=rateOf(m,x.ch.hits.length);
  if(x===s){s.base=b;s.tot=m;s.pts=b+(m?0:100)+(s.c?.ok?100:0);s.top=s.ch.hi;if(G.pun!=='off'&&1000-b>=G.lim)return G.pun==='ask'?offer():punish(true)}
- else{x.done=true;x.ok=b>=DIFF[G.diff].line;if(x.ok){s.back=Math.round((1000-s.base)/2);s.pts+=s.back}free(x.ch);delete x.ch}
+ else{x.done=true;x.ok=b>=DIFF[G.diff].line;if(x.ok){s.back=Math.round((1000-s.base)/2);s.pts+=s.back}else s.pts=Math.max(0,s.pts-100);free(x.ch);delete x.ch}
  next();
 }
 function enter(){
- mode='enter';halt();const s=G.st[G.i],x=cur(),pen=x.kind==='pun',n=x.ch.hits.length,rm=x.rm=x.ch.hits.filter(h=>h.r).length,mx=n-rm,line=DIFF[G.diff].line,back=pen?Math.round((1000-s.base)/2):0,far=mx>250,plus=!pen&&s.c?.ok?100:0,nx=G.i+1<G.st.length?'記分，下一關':'記分，看結果';x.miss=Math.min(x.miss,mx);
+ mode='enter';halt();const s=G.st[G.i],x=cur(),pen=x.kind==='pun',n=x.ch.hits.length,rm=x.rm=x.ch.hits.filter(h=>h.r).length,mx=n-rm,line=DIFF[G.diff].line,back=pen?Math.round((1000-s.base)/2):0,far=mx>250,plus=!pen&&s.c?.ok?100:0,nx=G.i+1<G.st.length?'記分，下一關':'記分，看總分';x.miss=Math.min(x.miss,mx);
  show(`${big('掉了幾拍？')}<p>${pen?'懲罰關卡':'這關'}一共 ${n} 拍，每掉一拍扣 ${(1000/n).toFixed(1)} 分。${rm?`休息時漏掉的 ${rm} 拍已經算進去，這裡只填你自己掉的。`:''}${x.miss?'已帶入你剛才按的次數，可以修改。':''}</p>
 <div class="miss"><button id="im" aria-label="減一">−</button><input id="iv" class="num" type="number" inputmode="numeric" min="0" max="${mx}" value="${x.miss}" aria-label="自己掉拍的次數"><button id="ip" aria-label="加一">+</button></div>
 <div class="quick"><button data-q="0">${rm?'沒再掉':'全中'}</button><button data-q="+${far?10:5}">+${far?10:5}</button><button data-q="+${far?50:10}">+${far?50:10}</button><button data-q="all">全掉</button></div>
 <div class="card cut"><div class="facts" style="grid-template-columns:1.4fr 1fr 1fr"><div><span>${pen?'懲罰關卡得分':'本關得分'}</span><b class="num big" id="o1"></b></div><div><span>命中率</span><b class="num" id="o2"></b></div><div><span>過關線</span><b class="num">${line}</b></div></div>${rm?`<p>休息掉拍 ${rm}，加上自己掉的，一共 <b id="o4"></b> 拍。</p>`:''}${plus?'<p>突襲挑戰成功，已加 100 分。</p>':''}<p id="o3" role="status"></p></div>
 <div class="acts"><button class="go" id="bn"></button><button id="bre">這關重來</button></div>`);
  const I=$('iv'),get=()=>clamp(Math.round(+I.value)||0,0,mx),upd=v=>{if(v!=null)I.value=clamp(v,0,mx);const m=get(),a=m+rm,b=rateOf(a,n),p=b+(a||pen?0:100)+plus,in_=!pen&&G.pun!=='off'&&1000-b>=G.lim;x.miss=m;$('o1').textContent=p;$('o2').textContent=Math.round(100*(1-a/n))+'%';if(rm)$('o4').textContent=a;
-  $('o3').textContent=pen?(b>=line?`過關，拿回 ${back} 分，第 ${G.i+1} 關變成 ${s.pts+back} 分。`:'沒過，最後會多抽 1 個懲罰。'):in_?`失分 ${1000-b}，達到 ${G.lim} 分的門檻，${G.pun==='ask'?'可以選要不要進懲罰關卡。':'會直接進懲罰關卡。'}`:a===0?'零掉拍，加 100 分。':p>=line?'這關在過關線以上。':`這關低於過關線 ${line-p} 分，靠其他關補回來。`;
+  $('o3').textContent=pen?(b>=line?`過關，拿回 ${back} 分，第 ${G.i+1} 關變成 ${s.pts+back} 分。`:`沒過，第 ${G.i+1} 關再扣 100 分，變成 ${Math.max(0,s.pts-100)} 分。`):in_?`失分 ${1000-b}，達到 ${G.lim} 分的門檻，${G.pun==='ask'?'可以選要不要進懲罰關卡。':'會直接進懲罰關卡。'}`:a===0?'零掉拍，加 100 分。':p>=line?'這關在過關線以上。':`這關低於過關線 ${line-p} 分，靠其他關補回來。`;
   $('bn').textContent=in_?(G.pun==='ask'?'記分':'記分，進懲罰關卡'):nx};
  I.addEventListener('input',()=>upd());I.addEventListener('focus',()=>I.select());I.addEventListener('blur',()=>upd(get()));
  on('im',()=>upd(get()-1));on('ip',()=>upd(get()+1));sheet.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;upd(q==='all'?mx:q[0]==='+'?get()+ +q:0)});
  on('bn',()=>{upd(get());settle()});on('bre',run);upd();
 }
-function next(){tok++;const s=G.st[G.i];free(s.ch);delete s.ch;G.i++;if(G.i<G.st.length){if(G.re&&G.i%G.re===0){G.rest++;G.got=`過 ${G.i} 關，+1`}intro(true)}else result()}
-function result(){
- mode='result';stopVid();dropRun();skin('');$('warn').hidden=true;const D=DIFF[G.diff],T=G.st,dead=G.dead,sum=f=>T.reduce((a,s)=>a+(f(s)||0),0),avg=Math.round(sum(s=>s.pts)/T.length),win=!dead&&avg>=D.line,debt=T.filter(s=>s.p&&s.p.done&&!s.p.ok).length;
- const todo=[['reward',win?(avg>=Math.max(970,D.line)?2:1):0],['punish',(dead?2:win?0:avg<=D.line-150?2:1)+debt]].filter(x=>x[1]);
- const d=new Date();S.log=[{t:`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,d:dead?`${D.n}，倒在第 ${dead.i+1} 關`:`${D.n} ${T.length} 關`,a:avg,w:win?1:0,x:dead?1:0},...S.log].slice(0,8);save();
- const items_=k=>{const L=S[k].split('\n').map(x=>x.trim()).filter(Boolean);return L.length?L:[k==='reward'?'清單是空的，自己挑一個獎勵':'清單是空的，請旁邊的人出一個懲罰']};
- const word=dead?'直接輸':win?'過關':'失敗',row=(s,i)=>{const hit=dead&&dead.i===i,done=s.pts!=null&&!hit;if(!done&&!hit)return'';const x=[s.c?.ok&&'突襲挑戰成功 +100',hit&&dead.why,s.p?.done&&(s.p.ok?`懲罰關卡過關，拿回 ${s.back} 分`:'懲罰關卡沒過'),s.no&&'沒進懲罰關卡'].filter(Boolean);
-  return `<div class="rs${hit?' dead':''}"><span>第 ${i+1} 關</span><div><i style="width:${hit?0:Math.min(100,s.pts/11)}%"></i><u style="left:${D.line/11}%"></u></div><span class="num">${hit?'✕':s.pts}</span>${x.length?`<small>${x.join('，')}</small>`:''}</div>`};
- show(`<h2 class="gx fin ${win?'w':'l'}" data-t="${word}">${word}</h2><p>${dead?`第 ${dead.i+1} 關，${dead.why}。整場到此為止。`:win?debt?'分數過了，但還有懲罰要抽。':'分數過線，領獎。':'平均沒到過關線，受罰。'}</p>
-<div class="card cut${win?' y':' m'}"><div class="facts" style="grid-template-columns:1fr 1fr auto"><div><span>平均積分</span><b class="num big">${avg}</b></div><div><span>過關線</span><b class="num">${D.line}</b></div><div><span>總掉拍</span><b class="num">${sum(s=>s.tot)} / ${sum(s=>s.pts!=null?s.n:0)}</b></div></div>${debt?`<p>有 ${debt} 個懲罰關卡沒過，懲罰多 ${debt} 個。</p>`:''}</div>
-${todo.map(([k,n])=>{const m=Math.min(n,items_(k).length);return `<div class="acts" id="sl-${k}"><button class="${k==='reward'?'go':'go red'}" style="${k==='reward'?'':'color:#fff'}" data-draw="${k}" data-n="${m}">抽 ${m} 個${k==='reward'?'獎勵':'懲罰'}</button></div>`}).join('')}
-<div class="card cut">${T.map(row).join('')}<p class="small">黃線是過關線。</p></div>
-<div class="acts"><button id="bag">再玩一場，重新洗牌</button><button id="bq">回到設定</button></div>`);
- on('bq',home);on('bag',()=>{stop();deal();begin()});
- sheet.querySelectorAll('[data-draw]').forEach(b=>b.onclick=()=>{
-  const k=b.dataset.draw,L=items_(k),got=shuffle(L).slice(0,+b.dataset.n),box=$('sl-'+k);box.innerHTML=got.map(()=>`<div class="slip cut${k==='punish'?' bad':''}" role="status"></div>`).join('');
-  [...box.children].forEach((e,i)=>{let c=calm?99:0;const lim=14+i*8,z=setInterval(()=>{if(!e.isConnected)return clearInterval(z);e.textContent=c++<lim?pick(L):got[i];if(c>lim)clearInterval(z)},80)});
- });
-}
+function next(){tok++;const s=G.st[G.i];free(s.ch);delete s.ch;G.i++;if(G.i<G.st.length){if(G.re&&G.i%G.re===0){G.rest++;G.got=`過 ${G.i} 關，+1`}intro(true)}else tally()}

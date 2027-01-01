@@ -6,16 +6,19 @@ const KEY='beatstage1',RUN='beatstage-run',S={v:2,diff:1,n:5,secs:45,mv:75,cv:85
  rp:3,re:2,rl:10,                // 休息：開局點數、過幾關加 1 點(0 不加)、每次幾秒
  cg:true,cf:1,cd:1,cl:15,        // 突襲挑戰：開關、出現機會、難度加幾級、秒數
  pins:[],mus:[],ppin:'',
+ wpin:'',hpin:'',wmus:'',hmus:'',wlen:0,hlen:0,   // 最終舞台：勝利(w)和地獄(h)的影片、聲音、長度(0 是整支影片)
+ vv:90,                          // 語音音量
+ // 2.1 以前抽籤用的清單，現在用不到了，留著不刪
  reward:'買一杯想喝的飲料\n看一集想看的影集\n明天多睡一小時\n今天不用洗碗\n買一樣 200 元內的小東西',
  punish:'深蹲 20 下\n棒式 45 秒\n今晚負責洗碗\n一天不喝含糖飲料\n整理書桌 10 分鐘'};
 const OPT={rp:[0,1,2,3,4,5,6,7,8,9],re:[0,1,2,3,4,5],rl:[5,8,10,15,20,30],cl:[10,15,20,30,45,60]},CHANCE=[.15,.3,.55];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let tt;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4600)};
-// items：放進來的東西。k＝v 關卡影片、c 突襲影片、s 歌；map 是抓到的節拍，ms 是分析狀態
-let items=[],slots=[],pslot={pin:null},G=null,mode='home',ready=false;
+// items：放進來的東西。k＝v 關卡影片、c 突襲影片、w 勝利舞台、h 地獄舞台、s 歌；map 是抓到的節拍，ms 是分析狀態
+let items=[],slots=[],pslot={pin:null},wslot={pin:null,m:''},hslot={pin:null,m:''},G=null,mode='home',ready=false;
 const of=k=>items.filter(x=>x.k===k),byId=id=>items.find(x=>x.id===id),good=(k='v')=>of(k).filter(v=>!v.bad),slotVid=s=>s.pin==='demo'?null:byId(s.pin||s.deal)||null;
 const playable=x=>!!(x&&!x.bad&&x.map&&(x.map.beats.length>=12)),hasBeat=x=>playable(x)&&(x.map.conf>=.45||!!x.map.tap||!!x.map.mine),songsOn=()=>of('s').filter(x=>playable(x)&&!x.mute),bpmOf=x=>Math.round(x.map.bpm*(x.map.mul||1));
-const unpin=id=>{[...slots,pslot].forEach(s=>{if(s.pin===id)s.pin=null;if(s.m===id)s.m=''})};
+const unpin=id=>{[...slots,pslot,wslot,hslot].forEach(s=>{if(s.pin===id)s.pin=null;if(s.m===id)s.m=''})};
 
 function deal(){
  const ok=good().map(v=>v.id),used=slots.map(s=>s.pin),fresh=ok.filter(i=>!used.includes(i));let bag=shuffle(fresh);
@@ -36,7 +39,7 @@ const put=async v=>{
 };
 const note=v=>{if(S.keep&&v.map)store('readwrite',o=>o.put({id:'m-'+v.id,map:v.map,ms:v.ms,mute:!!v.mute})).catch(()=>{})};
 const drop=id=>store('readwrite',o=>{if(!id)return o.clear();o.delete('m-'+id);return o.delete(id)}).catch(()=>{});
-const pins=()=>{S.pins=slots.map(s=>s.pin);S.mus=slots.map(s=>s.m||'');S.ppin=pslot.pin||'';save()};
+const pins=()=>{S.pins=slots.map(s=>s.pin);S.mus=slots.map(s=>s.m||'');S.ppin=pslot.pin||'';S.wpin=wslot.pin||'';S.hpin=hslot.pin||'';S.wmus=wslot.m||'';S.hmus=hslot.m||'';save()};
 async function restore(){
  let a=[];try{a=await Promise.race([store('readonly',o=>o.getAll()),nap(6000).then(()=>{throw 0})])}catch{}
  const M=new Map(a.filter(x=>/^m-/.test(x.id)).map(x=>[x.id.slice(2),x]));a=a.filter(x=>!/^m-/.test(x.id));
@@ -45,6 +48,7 @@ async function restore(){
  a=a.filter(x=>!lost.has(x.id));if(lost.size)toast('有 '+lost.size+' 個保存的檔案讀不到了，請重新選一次');
  const back=a.map(x=>{const m=M.get(x.id);return{id:x.id,k:x.k||'v',name:x.name,f:x.f,url:URL.createObjectURL(x.f),dur:x.dur,th:x.th,at:x.at,done:true,bad:false,map:m?.map,ms:m?.ms||'',mute:!!m?.mute}});
  items=[...back,...items];slots.forEach((s,i)=>{const p=S.pins[i],m=S.mus[i];if(!s.pin&&byId(p))s.pin=p;if(!s.m&&m&&(byId(m)||m==='own'||m==='gen'))s.m=m});if(!pslot.pin&&byId(S.ppin))pslot.pin=S.ppin;
+ for(const[s,p,m]of[[wslot,S.wpin,S.wmus],[hslot,S.hpin,S.hmus]]){if(!s.pin&&byId(p))s.pin=p;if(!s.m&&m&&(byId(m)||m==='own'||m==='gen'))s.m=m}
  deal();drawAll();back.filter(x=>!x.ms).forEach(study);
 }
 
@@ -53,7 +57,7 @@ const VID=[/^video\//,/\.(mp4|m4v|mov|webm)$/i,'影片'],AUD=[/^(audio|video)\//
 async function addFiles(list,k='v',slot){
  const[t,x,nm]=k==='s'?AUD:VID,fs=[...list].filter(f=>t.test(f.type)||x.test(f.name));if(fs.length<list.length)toast('已略過不是'+nm+'的檔案');
  const add=fs.map((f,i)=>({id:k+R().toString(36).slice(2,9),k,name:f.name,f,url:URL.createObjectURL(f),dur:0,th:'',at:Date.now()+i,bad:false,ms:'wait'}));
- items.push(...add);if(slot&&add[0])slot.pin=add[0].id;if(k==='v')deal();drawAll();
+ items.push(...add);if(slot&&add[0])slot.pin=add.length>1?null:add[0].id;if(k==='v')deal();drawAll();
  for(const v of add){
   if(k!=='s'){await probe(v);for(let i=1;v.bad&&i<3;i++){v.bad=false;await nap(i*600);await probe(v)}if(v.bad){   // 偶爾會載入失敗，再試兩次才算播不了
    toast('「'+v.name+'」這個瀏覽器播不了，請轉成 H.264 的 MP4');unpin(v.id);if(k==='v')deal();drawAll();continue}}
@@ -87,7 +91,7 @@ async function study(v){
 const thumb=(v,cls='')=>v?(v.th?`<span class="th" style="background-image:url(${v.th})"></span>`:`<span class="th">${v.bad?'無法播放':v.done?'影片':'讀取中'}</span>`):`<span class="th holo ${cls}" aria-hidden="true">拍</span>`;
 const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),span=s=>s<120?[s,'秒']:[s/60,'分鐘'];
 const beatTag=v=>v.bad?['—','']:v.ms==='run'?['分析中…','']:v.ms==='wait'||!v.ms?['等候分析','']:v.ms==='mute'?['沒有聲音','']:v.ms!=='ok'?['聲音讀不到','']:v.map.tap?[`自訂 ${v.map.tap.length} 拍`,'y']:hasBeat(v)?[`${bpmOf(v)} BPM`,'y']:['節拍不明顯',''];
-function drawLib(k,box){const L=of(k);$(box).hidden=!L.length;$(box).innerHTML=L.map(v=>{const[t,c]=beatTag(v);return `<figure>${thumb(v)}<figcaption>${esc(v.name)}</figcaption><button class="bt ${c}" data-lab="${v.id}"${v.ms==='ok'?'':' disabled'} aria-label="${esc(v.name)} 的節拍：${t}">${t}</button><button class="x" data-del="${v.id}" aria-label="移除 ${esc(v.name)}">×</button></figure>`}).join('')}
+function drawLib(k,box){const L=of(k);$(box).hidden=!L.length;$(box).innerHTML=L.map(v=>{const[t,c]=beatTag(v);return `<figure>${thumb(v)}<figcaption>${esc(v.name)}</figcaption>${k==='w'?'':`<button class="bt ${c}" data-lab="${v.id}"${v.ms==='ok'?'':' disabled'} aria-label="${esc(v.name)} 的節拍：${t}">${t}</button>`}<button class="x" data-del="${v.id}" aria-label="移除 ${esc(v.name)}">×</button></figure>`}).join('')}
 function drawSongs(){
  $('songs').innerHTML=of('s').map(v=>{const ok=v.ms==='ok',q=!ok?beatTag(v)[0]:v.map.tap?`自己打的節奏，共 ${v.map.tap.length} 拍`:`${bpmOf(v)} BPM，${v.map.conf>=.7?'節拍清楚':v.map.conf>=.45?'節拍還算清楚':'節拍不明顯，建議自己打'}`;
   return `<li class="cut${v.mute?' off':''}"><b>${esc(v.name)}</b><small class="num">${v.dur?mmss(v.dur)+'・':''}${q}</small><button data-lab="${v.id}"${ok?'':' disabled'}>調整</button><button class="x" data-del="${v.id}" aria-label="移除 ${esc(v.name)}">×</button></li>`}).join('');
@@ -101,9 +105,19 @@ function drawSlots(){
  if(ready)pins();
  $('slots').innerHTML=slots.slice(0,more?MAXN:FEW).map((s,i)=>{const v=slotVid(s);return slotRow(i,`第 ${i+1} 關`,s,thumb(v),s.pin?'影片：隨機':v?'隨機：'+esc(v.name):'影片：隨機（還沒放）')}).join('');
  $('more').hidden=slots.length<=FEW;$('more').textContent=more?'收合關卡清單':`展開其餘 ${slots.length-FEW} 關`;
- $('pens').innerHTML=S.pun!=='off'?slotRow('p','懲罰影片',pslot,thumb(pslot.pin&&pslot.pin!=='demo'?byId(pslot.pin):null,'r'),'每次隨機挑一支'):'';
+ drawEnds();$('pens').innerHTML=S.pun!=='off'?slotRow('p','懲罰影片',pslot,thumb(pslot.pin&&pslot.pin!=='demo'?byId(pslot.pin):null,'r'),'每次隨機挑一支'):'';
 }
-const drawAll=()=>{drawLib('v','lib');drawLib('c','clib');drawSongs();gsum()};
+/* 最終舞台的兩張卡。從這裡放的影片只給最終舞台用，不會被抽去當一般關卡 */
+const opt=(v,t,c)=>`<option value="${v}"${(c||'')===v?' selected':''}>${t}</option>`,finSlot=k=>k==='w'?wslot:hslot;
+function drawEnds(){
+ for(const k of['w','h']){
+  const s=finSlot(k),nm=k==='w'?'勝利舞台':'地獄舞台',own=good(k),all=good(),pin=byId(s.pin),v=s.pin==='demo'?null:pin||(own.length===1?own[0]:null);
+  const mus=k==='w'?opt('','聲音：影片原聲',s.m==='own'?'':s.m)+opt('gen','聲音：凱旋音樂',s.m):opt('','音樂：地獄曲風',s.m==='gen'?'':s.m)+opt('own','影片原聲'+(pin?hasBeat(pin)?` ${bpmOf(pin)} BPM`:'（這支沒有節拍）':''),s.m);
+  $(k+'box').innerHTML=`<li class="cut">${thumb(v,k==='h'?'r':'')}<b>影片</b><label class="btn">放影片<input class="vh" type="file" accept="video/mp4,video/*" data-up="${k}" multiple></label><div class="pick"><select id="slot${k}" data-slot="${k}" aria-label="${nm}的影片">${opt('',own.length?'隨機：從這裡的影片挑':all.length?'隨機：從關卡影片挑':'還沒放，先用全息畫面',s.pin)}${own.map(v=>opt(v.id,'指定：'+esc(v.name),s.pin)).join('')}${all.map(v=>opt(v.id,'關卡影片：'+esc(v.name),s.pin)).join('')}${opt('demo','全息畫面',s.pin)}</select><select id="mus${k}" data-mus="${k}" aria-label="${nm}的聲音">${mus}${of('s').map(x=>opt(x.id,'歌：'+esc(x.name),s.m)).join('')}</select></div></li>`;
+  drawLib(k,k+'lib');
+ }
+}
+const drawAll=()=>{drawLib('v','lib');drawLib('c','clib');drawEnds();drawSongs();gsum()};
 const seg=(id,name,list,cur,f)=>{$(id).querySelectorAll('label').forEach(e=>e.remove());$(id).insertAdjacentHTML('beforeend',list.map((x,i)=>{const[v,b,t]=f(x,i);return `<label class="cut"><input class="vh" type="radio" name="${name}" id="${name}${v}" value="${v}"${v===cur?' checked':''}><b class="num">${b}</b><small class="num">${t||''}</small></label>`}).join(''))};
 function drawSet(){
  seg('diffs','diff',DIFF,S.diff,(d,i)=>[i,d.n,`${d.lo}–${d.hi}<br>BPM`]);
@@ -112,19 +126,20 @@ function drawSet(){
  seg('lims','lim',LIMS,S.lim,x=>[x,x+' 分',`命中 ${100-x/10}%<br>以下`]);
  seg('cfs','cf',['少','普通','多'],S.cf,(x,i)=>[i,x,`每關 ${Math.round(CHANCE[i]*100)}%`]);
  seg('cds','cd',['同級','難一級','難兩級'],S.cd,(x,i)=>[i,x]);
+ for(const k of['wlen','hlen'])seg(k+'s',k,FLEN,S[k],x=>x?[x,...span(x)]:[0,'整支','影片']);
  texts();drawGen();
 }
 const long=m=>m<60?`約 ${Math.max(1,Math.round(m))} 分鐘`:`約 ${Math.floor(m/60)} 小時${Math.round(m%60)?' '+Math.round(m%60)+' 分':''}`;
 function texts(){
- const D=DIFF[S.diff],top=Math.max(970,D.line);$('nn').textContent=$('nr').value=S.n;$('dnote').textContent=`${D.d}過關線 ${D.line} 分，每場可重抽節拍 ${D.rr} 次。`;
+ const D=DIFF[S.diff];$('nn').textContent=$('nr').value=S.n;$('dnote').textContent=`${D.d}過關線 ${D.line} 分，每場可重抽節拍 ${D.rr} 次。`;
  $('o-rp').textContent=S.rp+' 點';$('o-re').textContent=S.re?S.re+' 關':'不加';$('o-rl').textContent=S.rl+' 秒';$('o-cl').textContent=S.cl+' 秒';
- $('rules').innerHTML=['每關 1000 分乘上命中率，零掉拍再加 100 分。',`全部關卡平均達 ${D.line} 分，抽 1 個獎勵；達 ${top} 分，抽 2 個。`,`沒達到 ${D.line} 分，抽 1 個懲罰；差 150 分以上，抽 2 個。`,`直接輸的話，整場馬上結束，抽 2 個懲罰。`].map(x=>`<li>${x}</li>`).join('');
- $('plim').hidden=S.pun==='off';$('pnote').textContent=`更快、拍子更密，長度約 ${Math.round(clamp(S.secs/2,20,60))} 秒。過了拿回那關一半的失分，沒過最後多抽 1 個懲罰。${S.pun==='ask'?'觸發時可以選擇不進去，失分就照扣。':''}`;
+ $('rules').innerHTML=['每關 1000 分乘上命中率，零掉拍再加 100 分。',`全部打完先報總分，接著自動進場：平均達 ${D.line} 分，上勝利舞台；沒達到，掉進地獄舞台。`,`途中直接輸，整場馬上結束，直接掉進地獄舞台。`].map(x=>`<li>${x}</li>`).join('');
+ $('plim').hidden=S.pun==='off';$('pnote').textContent=`更快、拍子更密，長度約 ${Math.round(clamp(S.secs/2,20,60))} 秒。過了拿回那關一半的失分，沒過再扣 100 分。${S.pun==='ask'?'觸發時可以選擇不進去，失分就照扣。':''}`;
  $('cbox').hidden=!S.cg;$('cnote').textContent=`關卡進行到一半突然插進來。掉一拍就直接輸，休息鍵失效，按到也直接輸。撐過去加 100 分和 1 點休息，再接著原本的關卡。沒放突襲影片的話，會從關卡影片隨機挑。`;
  $('sum').innerHTML=`<b>${D.n}・${S.n} 關</b><br>${long((S.n*(S.secs+18)+(S.cg?S.n*CHANCE[S.cf]*(S.cl+14):0))/60)}`;
- $('mvo').textContent=S.mv+'%';$('cvo').textContent=S.cv+'%';$('lago').textContent=(S.lag>0?'+':'')+S.lag+' 毫秒';
- $('logs').hidden=!S.log.length;$('log').innerHTML=S.log.map(l=>`<li><span class="num">${esc(l.t)}</span><span>${esc(l.d)}</span><span>${l.w?'領獎':'受罰'}</span><b class="num">${l.x?'直接輸':+l.a}</b></li>`).join('');
- const L=lastRun();$('last').hidden=!L;if(L)$('lsum').innerHTML=`<b>上次玩到第 ${L.i+1} 關</b><br>${DIFF[L.diff].n}，共 ${L.st.length} 關`;
+ $('mvo').textContent=S.mv+'%';$('vvo').textContent=S.vv?S.vv+'%':'關掉';$('cvo').textContent=S.cv+'%';$('lago').textContent=(S.lag>0?'+':'')+S.lag+' 毫秒';
+ $('logs').hidden=!S.log.length;$('log').innerHTML=S.log.map(l=>`<li><span class="num">${esc(l.t)}</span><span>${esc(l.d)}</span><span>${l.w?'勝利':'地獄'}</span><b class="num">${l.x?'直接輸':+l.a}</b></li>`).join('');
+ const L=lastRun();$('last').hidden=!L;if(L)$('lsum').innerHTML=L.end?`<b>上次的${TITLE[L.end.kind]}還沒打完</b><br>${L.end.why?'直接輸':`平均 ${+L.end.avg} 分`}`:`<b>上次玩到第 ${L.i+1} 關</b><br>${DIFF[L.diff].n}，共 ${L.st.length} 關`;
  gsum();
 }
 const ico={play:'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1.500v13l11-6.500z"/></svg>',stop:'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2z"/></svg>'};

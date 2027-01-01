@@ -1,5 +1,5 @@
 /* ---------- 音訊引擎：全部即時合成 ---------- */
-let ac,mus,cue,sng,nz,sil,seq=null,stale=false,hs='';   // hs：設定頁正在播什麼（曲風代號或 sync）
+let ac,mus,cue,sng,nz,sil,vox,fxb,dk=[],seq=null,stale=false,hs='';   // hs：設定頁正在播什麼（曲風代號或 sync）
 // iPhone 靜音模式會關掉網頁合成音；同時循環一段無聲音檔，聲音就會走一般媒體喇叭
 function speaker(){
  if(!sil){const n=80000,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
@@ -9,9 +9,11 @@ function speaker(){
 }
 function rig(){ // 總輸出：增益 → 壓縮 → 柔性限幅
  const c=ac.createDynamicsCompressor();c.threshold.value=-16;c.knee.value=8;c.ratio.value=10;c.attack.value=.004;c.release.value=.14;const m=ac.createGain(),lim=ac.createWaveShaper(),k=new Float32Array(1025);for(let i=0;i<1025;i++)k[i]=Math.tanh((i/512-1)*1.25)/Math.tanh(1.25)*.96;lim.curve=k;m.gain.value=2.6;m.connect(c);c.connect(lim);lim.connect(ac.destination);
- mus=ac.createGain();cue=ac.createGain();mus.connect(m);cue.connect(m);
+ mus=ac.createGain();cue=ac.createGain();fxb=ac.createGain();fxb.connect(m);   // fxb：自己打的鼓和歡呼
+ const a=ac.createGain(),b=ac.createGain(),p=ac.createGain();mus.connect(a);a.connect(m);cue.connect(p);p.connect(m);dk=[[a,.18],[b,.18],[p,.45]];   // dk：講話時要先壓低的三條路
+ vox=ac.createGain();const vl=ac.createDynamicsCompressor();vl.threshold.value=-5;vl.knee.value=3;vl.ratio.value=14;vl.attack.value=.002;vl.release.value=.1;vox.connect(vl);vl.connect(ac.destination);
  // 自己的歌走另一條乾淨的路，只在快爆音時壓一下
- sng=ac.createGain();const l=ac.createDynamicsCompressor();l.threshold.value=-3;l.knee.value=0;l.ratio.value=20;l.attack.value=.002;l.release.value=.09;sng.connect(l);l.connect(ac.destination);
+ sng=ac.createGain();const l=ac.createDynamicsCompressor();l.threshold.value=-3;l.knee.value=0;l.ratio.value=20;l.attack.value=.002;l.release.value=.09;sng.connect(b);b.connect(l);l.connect(ac.destination);
  nz=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;
 }
 async function audio(){
@@ -25,7 +27,7 @@ async function audio(){
  vol();await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,1500))]).catch(()=>{});
  const ok=ac.state==='running';stale=!ok;if(!ok)toast('聲音被瀏覽器擋住了，再點一次按鈕');return ok;
 }
-const vol=()=>{if(ac){mus.gain.value=(S.mv/100)**2*.9;cue.gain.value=(S.cv/100)**2*.75;sng.gain.value=(S.mv/100)**2*1.35}};
+const vol=()=>{if(ac){mus.gain.value=(S.mv/100)**2*.9;cue.gain.value=(S.cv/100)**2*.75;sng.gain.value=(S.mv/100)**2*1.35;fxb.gain.value=(S.mv/100)**2*.95;vox.gain.value=(S.vv/100)**2*1.15}};
 const hz=m=>440*2**((m-69)/12);
 // 一個音：cut 低通、ct 低通滑到、bp 帶通、to 音高滑到、det 失諧、vib/vr 顫音深度與速度、wob 低通搖擺速度、hold 持續音
 function tone(t,f,d,g,w,dst,{cut,ct,bp,to,det,vib,vr=5.6,wob,hold,a=.004}={}){
@@ -75,13 +77,13 @@ let curve;function drive(){if(!curve){curve=new Float32Array(513);for(let i=0;i<
 
 /* 一關的譜：節拍型態決定主旋律落點，所以音樂會跟著要踩的拍走；長關卡由好幾首歌接起來 */
 function pickGen(bpm,used,pun){
- const on=open(),pool=GEN.filter(g=>pun===2?g.c===9||g.c===4||g.c===3:pun?g.c===9:on.length?on.includes(g):g.c<9),far=g=>Math.max(0,g.lo-bpm,bpm-g.hi),near=Math.min(...pool.map(far)),fit=pool.filter(g=>far(g)<=near),
+ const on=open(),pool=GEN.filter(g=>pun===3?g.c===11:pun===2?g.c===9||g.c===4||g.c===3:pun?g.c===9:on.length?on.includes(g):g.c<9),far=g=>Math.max(0,g.lo-bpm,bpm-g.hi),near=Math.min(...pool.map(far)),fit=pool.filter(g=>far(g)<=near),
   times=g=>used.filter(u=>u===g.id).length,least=Math.min(...fit.map(times)),g=pick(fit.filter(g=>times(g)===least));used.push(g.id);return g;
 }
 function makeChart({D,p=.5,secs,used=[],pun=0,gen,wild}){ // pun：懲罰關卡的 BPM
  const M=pun||secs<100?1:Math.round(secs/75),len=secs/M,lv=pun?D.pl:D.lv,min=pun?D.pm:D.min,ev=[],hits=[],parts=[],bars=[],counts=[],songs=[];let t=0,T0=0,lo=999,hi=0,prev=null;
  for(let si=0;si<M;si++){
-  let bpm=pun||Math.round(D.lo+(D.hi-D.lo)*clamp(p*.55+si/M*.12+R()*.45,0,1));const g=gen||pickGen(bpm,used,wild?2:pun);bpm=gen?Math.round(clamp((g.lo+g.hi)/2,g.lo,g.hi)):clamp(bpm,g.lo,g.hi);
+  let bpm=pun||D.ramp&&Math.round(D.lo+(D.hi-D.lo)*(si/M+R()*.08))||Math.round(D.lo+(D.hi-D.lo)*clamp(p*.55+si/M*.12+R()*.45,0,1));const g=gen||pickGen(bpm,used,wild||pun);bpm=gen?Math.round(clamp((g.lo+g.hi)/2,g.lo,g.hi)):clamp(bpm,g.lo,g.hi);
   const mi=g.m??(R()<.5?1:0),key=40+Math.floor(R()*10),P=PR[g.pr||(mi?'min':'maj')],pa=pick(P),pb=P.length>1?pick(P.filter(x=>x!==pa)):pa,
    walk=()=>{let v=Math.floor(R()*8);return Array.from({length:8},()=>v=clamp(v+Math.floor(R()*9)-4,-4,13))},ca=walk(),cb=walk(),
    at=(T,f)=>ev.push({t:T,f,k:si}),f=i=>{const b=Math.floor(i/4)*4,r=i-b;return b+(g.s8?(r<=2?r*g.s8*2:4*g.s8+(r-2)*(1-g.s8)*2):r+(r%2?g.sw||0:0))},
@@ -89,10 +91,10 @@ function makeChart({D,p=.5,secs,used=[],pun=0,gen,wild}){ // pun：懲罰關卡�
   if(si)at(t,crash);counts.push({t,beat});for(let i=0;i<4;i++)at(t+i*beat,(t,q)=>{tick(t,q,i===0);hat(t,q)});
   t+=4*beat;if(!si)T0=t;const ts=t;songs.push({g,bpm,t});let cur=bpm,bar=0,pn=99;
   for(let s=0;t-ts<len-1;s++){
-   if(s&&D.sw)cur=clamp(Math.round(bpm*(1+D.sw*(R()*1.5-.5))),g.lo-4,g.hi+8);lo=Math.min(lo,cur);hi=Math.max(hi,cur);
-   const st=15/cur,fits=PAT.filter(x=>gap(x.s)*st>=min),all=fits.filter(x=>lv.includes(x.l)),low=all.length?all:fits.filter(x=>x.l===Math.max(...fits.map(y=>y.l))),pool=low.filter(x=>x!==prev),pat=prev=pick(pool.length?pool:low.length?low:[PAT[0]]);
+   if(s&&D.ramp)cur=Math.round(D.lo+(D.hi-D.lo)*clamp((t-T0)/secs,0,1)+R()*4);else if(s&&D.sw)cur=clamp(Math.round(bpm*(1+D.sw*(R()*1.5-.5))),g.lo-4,g.hi+8);lo=Math.min(lo,cur);hi=Math.max(hi,cur);
+   const st=15/cur,fits=PAT.filter(x=>(x.l<5||lv.includes(5))&&gap(x.s)*st>=min),all=fits.filter(x=>lv.includes(x.l)),low=all.length?all:fits.filter(x=>x.l===Math.max(...fits.map(y=>y.l))),pool=low.filter(x=>x!==prev),pat=prev=pick(pool.length?pool:low.length?low:[PAT[0]]);
    // 段落起伏：1 輕、2 滿、0 抽掉鼓的橋段（最後會滾奏接回來）
-   const lay=pun||gen||len-(t-ts)<100*st?2:[1,2,2,0][s%4],two=s%4===2,pr=two?pb:pa,co=two?cb:ca;
+   const lay=pun||gen||D.ramp||len-(t-ts)<100*st?2:[1,2,2,0][s%4],two=s%4===2,pr=two?pb:pa,co=two?cb:ca;
    parts.push({t,pat,bpm:cur,g,si});
    for(let b=0;b<4&&t-ts<len-1;b++,bar++){
     const x=i=>t+f(i)*st,[root,ql]=pr[bar%pr.length],nx=pr[(bar+1)%pr.length][0],base=key+root-(root>6?12:0),ch=CH[ql],each=(a,fn)=>{for(const e of a||[]){const i=e.length?e[0]:e;at(x(i),(T,q)=>fn(T,q,i,e.length?e[1]:0))}};
@@ -165,7 +167,8 @@ function songChart({it,D,secs,rate=1,loop=true,head=false,tag}){
   while(d>45){au.push({it,t:at,s,d:30.012,r:rate,v,fi,fo:.012});at+=30;s+=30*rate;d-=30;fi=.012}
   au.push({it,t:at,s,d,r:rate,v,fi,fo:last?Math.max(.05,tail*.9):.024});
   const T=k=>t+(b[k]-b[a])/rate;
-  if(m.tap&&m.tap.length){let f=1;for(const x of m.tap)if(x>=b[a]-.03&&x<b[z]-.05){hits.push({t:t+(x-b[a])/rate,a:f});beep(t+(x-b[a])/rate,f);f=0}
+  if(m.tap&&m.tap.length&&!D.ramp){let f=1;   // 自己打的節奏；地獄舞台不管這個，一律用最密的
+   for(const x of m.tap)if(x>=b[a]-.03&&x<b[z]-.05){hits.push({t:t+(x-b[a])/rate,a:f});beep(t+(x-b[a])/rate,f);f=0}
    const q=Math.round(60/cb);lo=Math.min(lo,q);hi=Math.max(hi,q);parts.push({t,pat:mine,bpm:q,g,si:0});for(let q=0;q<n;q++)bars.push(T(L[j+q].i))}
   else for(let q=0;q<n;q+=4){
    const sect=L.slice(j+q,Math.min(j+q+4,j+n)),P=new Float64Array(bar*4);let e=0;for(const x of sect){e+=x.e/sect.length;for(let k=0;k<bar;k++)for(let p=0;p<4;p++)P[k*4+p]+=st[x.i+k][p]/200/sect.length}

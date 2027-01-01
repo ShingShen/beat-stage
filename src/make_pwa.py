@@ -18,7 +18,7 @@ r('<meta name="viewport" content="width=device-width,initial-scale=1"><meta name
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="節奏闖關"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="放進自己的影片和歌，跟著拍子闖關，最後抽獎勵或懲罰。檔案只留在你的手機。">
+<meta name="description" content="放進自己的影片和歌，跟著拍子闖關，打完看總分，上勝利舞台或掉進地獄。檔案只留在你的手機。">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-180.png">''')
 
 r('</style></head><body>', '''
@@ -30,7 +30,7 @@ main>section:not(#hero),html #hero>div,html #start{padding-left:max(5vw,16px,env
 button,.btn,.seg label,.ck,#play header,#play footer,#scr,#lane{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 </style></head><body>''')
 
-r('最後看積分是領獎還是受罰。</p></div></section>\n<!--INST-->', '''最後看積分是領獎還是受罰。</p><p id="off" role="status" hidden></p></div></section>
+r('上勝利舞台，還是掉進地獄。</p></div></section>\n<!--INST-->', '''上勝利舞台，還是掉進地獄。</p><p id="off" role="status" hidden></p></div></section>
 <style>
 #off{color:var(--ye);font-weight:700}
 #inst ol{list-style:none;padding:0;margin:18px auto 0;display:grid;gap:14px;counter-reset:n}
@@ -44,7 +44,7 @@ r('最後看積分是領獎還是受罰。</p></div></section>\n<!--INST-->', ''
 <li><span>往下找「加入主畫面」。如果有「打開為網頁 App」，保持開啟，再按「加入」。</span></li>
 <li><span>有網路時，從主畫面的圖示打開一次。看到「可以離線玩了」就完成。</span></li></ol>
 <p>影片和歌等裝好再放，這裡放的不會帶過去。</p></section>''')
-r('<!--UPD-->', '''<details id="upd"><summary class="btn">用檔案更新遊戲</summary><p class="small" style="margin-top:12px">拿到新版的遊戲檔（.html）後，先存到手機的「檔案」，再從這裡選它。不用連網，影片、歌和設定都會留著。目前是 2.1 版。</p><div class="bar"><label class="btn go">選新版檔案<input class="vh" type="file" id="updf" accept=".html,text/html"></label></div></details>''')
+r('<!--UPD-->', '''<details id="upd"><summary class="btn">用檔案更新遊戲</summary><p class="small" style="margin-top:12px">拿到新版的遊戲檔（.html）後，先存到手機的「檔案」，再從這裡選它。不用連網，影片、歌和設定都會留著。目前是 2.2 版。</p><div class="bar"><label class="btn go">選新版檔案<input class="vh" type="file" id="updf" accept=".html,text/html"></label></div></details>''')
 s = s.replace('accept="video/mp4,video/*"', 'accept="video/*"')
 
 r('window.__back=()=>', '''/* ---------- 主畫面版：離線快取、安裝引導、用檔案更新 ---------- */

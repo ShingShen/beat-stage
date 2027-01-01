@@ -14,9 +14,9 @@ const shift=()=>S.lag/1000+(ac.outputLatency||0);
 
 function film(x,at){ // 把影片放上來；at 是從哪一秒接續。影片原聲的起跑交給 roll
  const c=x.ch;halt();U.hidden=true;if(!x.v)return demoOn();
- $('demo').hidden=true;V.hidden=false;loadVid(x.v);V.loop=!c.film;V.muted=!!c.film||!S.snd;layout();if(c.film)return;
+ $('demo').hidden=true;V.hidden=false;loadVid(x.v);V.loop=x.loop??!c.film;if(c.film)V.loop=false;V.muted=!!c.film||!(S.snd||x.loud);layout();if(c.film)return;
  const need=c.dur+6,seek=()=>{const d=isFinite(V.duration)?V.duration:x.v.dur,to=at??(S.rnd&&d>need?R()*(d-need):0);try{if(Math.abs(V.currentTime-to)>.05)V.currentTime=to}catch{}};if(V.readyState)seek();else V.addEventListener('loadedmetadata',seek,{once:true});
- V.defaultPlaybackRate=V.playbackRate=S.rate&&!c.own?clamp(c.songs[0].bpm/110,.7,1.6):1;
+ V.defaultPlaybackRate=V.playbackRate=S.rate&&!c.own&&!x.fin?clamp(c.songs[0].bpm/110,.7,1.6):1;
  V.play().catch(()=>{V.muted=true;if(V.error)V.load();return V.play()}).catch(sorry);
 }
 const sorry=e=>{if(e?.name!=='AbortError'&&G){toast('這支影片播不了，改放全息畫面');demoOn()}};
@@ -92,7 +92,7 @@ const canTurn=()=>{const v=$('view'),w=v.offsetWidth,h=v.offsetHeight;return wid
 function layout(){
  const v=$('view'),w0=v.offsetWidth,h0=v.offsetHeight,P=$('stage'),on_=!$('play').hidden,vid=on_&&!V.hidden,can=vid&&canTurn(),turn=can&&S.turn,flat=held&&h0>w0;
  const put=(e,t)=>{const W=t?h0:w0,H=t?w0:h0;e.classList.toggle('turn',t);e.classList.toggle('low',W>H&&H<500);e.style.cssText=t?`width:${W}px;height:${H}px;transform:translateX(${w0}px) rotate(90deg)`:''};
- document.body.classList.toggle('turned',on_&&(sheet.hidden&&$('warn').hidden?turn:flat));if(!on_)return;put(P,turn);put(sheet,flat);put($('warn'),flat);
+ document.body.classList.toggle('turned',on_&&(sheet.hidden&&$('warn').hidden?turn:flat));if(!on_)return;put(P,turn);put(sheet,flat);put($('warn'),flat);put(FX,sheet.hidden&&$('warn').hidden?turn:flat);
  const W=turn?h0:w0,H=turn?w0:h0,q=getComputedStyle(v),[t,r,b,l]=['Top','Right','Bottom','Left'].map(k=>parseFloat(q['padding'+k])||0),[st,sr,,sl]=turn?[r,b,l,t]:[t,r,b,l];
  const top=$('hd').offsetHeight-12,bot=$('lane').offsetTop;MID=(top+bot)/2;$('cnt').style.inset=`${top}px 0 ${Math.max(0,H-bot)}px`;
  const a=V.videoWidth,z=V.videoHeight;let more=false;
